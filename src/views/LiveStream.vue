@@ -1,419 +1,337 @@
 <template>
-  <div class="h-screen w-screen bg-gray-900 text-white flex flex-col overflow-hidden">
+  <div class="live-stream-container">
     <!-- 顶部栏 -->
-    <div class="h-16 bg-gray-800 border-b border-gray-700 flex items-center px-4">
-      <div class="flex items-center gap-4 flex-1">
+    <a-layout-header class="live-header">
+      <div class="header-content">
         <!-- Logo -->
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 bg-blue-600 rounded flex items-center justify-center">
-            <span class="text-white font-bold">f</span>
+        <div class="logo-section">
+          <div class="logo-box">
+            <span class="logo-text">兔</span>
           </div>
-          <span class="text-lg font-semibold">乐好课</span>
+          <span class="logo-title">课堂</span>
         </div>
 
         <!-- ID和分辨率 -->
-        <div class="flex items-center gap-2 text-sm text-gray-300">
-          <span>[ID:231731] 1</span>
-          <button class="p-1 hover:bg-gray-700 rounded">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-          </button>
-          <span>720p</span>
+        <div class="header-info">
+          <a-space size="small">
+            <span class="info-text">[ID:231731] 1</span>
+            <a-button type="text" size="small" class="icon-btn">
+              <template #icon>
+                <ReloadOutlined />
+              </template>
+            </a-button>
+            <a-tag class="resolution-tag-header">720p</a-tag>
+          </a-space>
         </div>
 
         <!-- 直播时间 -->
-        <div class="flex items-center gap-2 text-sm text-gray-300">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <span>直播时间: {{ currentTime }}</span>
-        </div>
-
-        <!-- 虚拟摄像头 -->
-        <div class="flex items-center gap-2 text-sm text-gray-300">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-            />
-          </svg>
-          <span>WebcastMate VirtualCamera</span>
+        <div class="header-info">
+          <a-space size="small">
+            <ClockCircleOutlined />
+            <span class="info-text">直播时间: {{ currentTime }}</span>
+          </a-space>
         </div>
       </div>
-    </div>
+    </a-layout-header>
 
     <!-- 主内容区 -->
-    <div class="flex-1 flex overflow-hidden">
+    <a-layout class="main-layout">
       <!-- 左侧边栏 -->
-      <div class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col">
-        <!-- 直播素材添加 -->
-        <div class="p-4 border-b border-gray-700">
-          <h3 class="text-sm font-semibold mb-4">直播素材添加</h3>
-          <div class="grid grid-cols-2 gap-3">
-            <!-- 摄像设备 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                />
-              </svg>
-              <span class="text-xs">摄像设备</span>
-            </button>
-            <!-- 窗口共享 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                />
-              </svg>
-              <span class="text-xs">窗口共享</span>
-            </button>
-            <!-- 屏幕共享 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                />
-              </svg>
-              <span class="text-xs">屏幕共享</span>
-            </button>
-            <!-- 媒体文件 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
-                />
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <span class="text-xs">媒体文件</span>
-            </button>
-            <!-- 图片素材 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-              <span class="text-xs">图片素材</span>
-            </button>
-            <!-- 文字素材 -->
-            <button
-              class="flex flex-col items-center justify-center p-4 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M7 8h10M7 12h10m-7 4h7"
-                />
-              </svg>
-              <span class="text-xs">文字素材</span>
-            </button>
-          </div>
+      <a-layout-sider
+        class="left-sider"
+        width="256"
+        theme="dark"
+        :collapsible="false"
+        style="display: flex; flex-direction: column"
+      >
+        <!-- 直播素材添加区域 -->
+        <div class="material-section">
+          <h3 class="section-title">直播设置</h3>
+          <a-row :gutter="[12, 12]">
+            <a-col v-for="item in materialButtons" :key="item.key" :span="12">
+              <a-button
+                type="text"
+                block
+                class="material-btn"
+                @click="handleMaterialClick(item.key)"
+              >
+                <div class="material-btn-content">
+                  <component :is="item.icon" class="material-icon" />
+                  <span class="material-label">{{ item.label }}</span>
+                </div>
+              </a-button>
+            </a-col>
+          </a-row>
         </div>
-      </div>
+
+        <!-- 素材列表 -->
+        <div class="material-list-section">
+          <a-menu
+            v-model:selectedKeys="selectedMaterialKeys"
+            mode="inline"
+            theme="dark"
+            class="material-menu"
+          >
+            <a-menu-item-group title="直播素材添加">
+              <template v-if="materialList.length === 0">
+                <div class="material-empty">
+                  <a-empty
+                    description="暂无素材"
+                    :image-style="{ height: '80px' }"
+                    class="material-empty-state"
+                  />
+                </div>
+              </template>
+              <template v-else>
+                <a-menu-item
+                  v-for="material in materialList"
+                  :key="material.id"
+                  class="material-menu-item"
+                >
+                  <template #icon>
+                    <EyeOutlined />
+                  </template>
+                  <span class="material-item-label">{{ material.name }}</span>
+                  <template #extra>
+                    <a-button type="text" size="small" class="material-delete-btn">
+                      <template #icon>
+                        <DeleteOutlined />
+                      </template>
+                    </a-button>
+                  </template>
+                </a-menu-item>
+              </template>
+            </a-menu-item-group>
+          </a-menu>
+        </div>
+      </a-layout-sider>
 
       <!-- 中央区域 -->
-      <div class="flex-1 flex flex-col bg-gray-900 p-4">
+      <a-layout-content class="center-content">
         <!-- 视频预览画布 -->
-        <div class="flex-1 bg-black rounded-lg relative mb-4 flex items-center justify-center">
-          <div class="w-full h-full flex items-center justify-center">
-            <div class="w-2 h-full bg-blue-500 opacity-30"></div>
-            <div class="flex-1"></div>
-            <div class="w-2 h-full bg-blue-500 opacity-30"></div>
-          </div>
-          <div class="absolute inset-0 flex items-center justify-center text-gray-500">
+        <div class="video-preview">
+          <div class="video-placeholder">
             <span>视频预览区域</span>
           </div>
         </div>
 
         <!-- 场景和功能按钮 -->
-        <div class="flex items-center gap-4 mb-4">
-          <button class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">场景</button>
-          <button
-            class="w-8 h-8 bg-gray-700 hover:bg-gray-600 rounded-lg flex items-center justify-center"
-          >
-            <span class="text-xl">+</span>
-          </button>
-          <div class="flex-1"></div>
-          <button
-            class="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-              />
-            </svg>
-            产品设置
-          </button>
-          <button
-            class="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-              />
-            </svg>
-            美颜特效
-          </button>
-          <button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm">
-            推流画面
-          </button>
-        </div>
-      </div>
-
-      <!-- 右侧边栏 -->
-      <div class="w-80 bg-gray-800 border-l border-gray-700 flex flex-col">
-        <!-- 顶部标签和按钮 -->
-        <div class="p-4 border-b border-gray-700 flex items-center justify-between">
-          <div class="flex gap-2">
-            <button
-              :class="[
-                'px-3 py-1 rounded text-sm',
-                activeTab === 'preview' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600',
-              ]"
-              @click="activeTab = 'preview'"
-            >
-              推流预览
-            </button>
-            <button
-              :class="[
-                'px-3 py-1 rounded text-sm',
-                activeTab === 'message' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600',
-              ]"
-              @click="activeTab = 'message'"
-            >
-              房间消息
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <button class="p-2 hover:bg-gray-700 rounded">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                />
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
-            </button>
-            <button
-              class="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-semibold"
+        <div class="control-bar">
+          <a-space size="middle">
+            <a-button type="default" class="control-btn"> 场景 </a-button>
+            <a-button type="default" class="control-btn icon-only">
+              <template #icon>
+                <PlusOutlined />
+              </template>
+            </a-button>
+          </a-space>
+          <a-space size="middle">
+            <a-button type="default" class="control-btn">
+              <div class="flex items-center gap-2">
+                <StarOutlined />
+                <span>美颜特效</span>
+              </div>
+            </a-button>
+            <a-button
+              type="primary"
+              :danger="isStreaming"
+              class="control-btn stream-btn"
               @click="toggleStreaming"
             >
               {{ isStreaming ? '停止直播' : '开始直播' }}
-            </button>
-          </div>
+            </a-button>
+          </a-space>
+        </div>
+      </a-layout-content>
+
+      <!-- 右侧边栏 -->
+      <a-layout-sider class="right-sider" width="320" theme="dark" :collapsible="false">
+        <!-- 顶部标签和按钮 -->
+        <div class="sider-header">
+          <a-tabs
+            v-model:active-key="activeTab"
+            size="small"
+            class="preview-tabs"
+            :tab-bar-style="{ margin: 0 }"
+          >
+            <a-tab-pane key="preview" tab="推流预览" />
+            <a-tab-pane key="message" tab="房间消息" />
+            <a-tab-pane key="audience" tab="观众" />
+          </a-tabs>
         </div>
 
         <!-- 推流预览内容 -->
-        <div v-if="activeTab === 'preview'" class="flex-1 overflow-y-auto p-4 space-y-6">
-          <!-- 当前直播推流画面 -->
-          <div>
-            <h4 class="text-sm font-semibold mb-3">当前直播推流画面</h4>
-            <div
-              class="bg-gray-700 rounded-lg aspect-video flex items-center justify-center relative"
-            >
-              <div v-if="!isStreaming" class="text-center text-gray-400">
-                <svg
-                  class="w-12 h-12 mx-auto mb-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+        <div class="sider-content">
+          <a-tabs v-model:active-key="activeTab" :render-tab-bar="() => null" class="hidden-tabs">
+            <a-tab-pane key="preview">
+              <!-- 当前直播推流画面 -->
+              <div class="preview-section">
+                <h4 class="section-subtitle">当前直播推流画面</h4>
+                <div class="preview-video">
+                  <a-empty
+                    v-if="!isStreaming"
+                    :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                    description="未开始直播"
+                    :image-style="{ height: '48px' }"
                   />
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                <p class="text-xs">未开始直播</p>
-              </div>
-              <div v-else class="w-full h-full bg-gray-600 rounded-lg"></div>
-            </div>
-          </div>
-
-          <!-- 当前直播推流音频 -->
-          <div>
-            <h4 class="text-sm font-semibold mb-3">当前直播推流音频</h4>
-            <div class="space-y-2">
-              <p class="text-sm text-gray-400">未检测到音频设备</p>
-              <button class="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded text-sm">刷新</button>
-              <!-- 音频电平表 -->
-              <div class="flex items-center gap-1 h-6">
-                <div
-                  v-for="(bar, index) in audioBars"
-                  :key="index"
-                  :class="[
-                    'w-1 rounded',
-                    bar === 'green'
-                      ? 'bg-green-500'
-                      : bar === 'yellow'
-                        ? 'bg-yellow-500'
-                        : 'bg-red-500',
-                  ]"
-                  :style="{ height: `${(index + 1) * 8}%` }"
-                ></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 扬声器 -->
-          <div>
-            <h4 class="text-sm font-semibold mb-3">扬声器</h4>
-            <div class="space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
-                    />
-                  </svg>
-                  <span class="text-sm">扩音器</span>
+                  <div v-else class="streaming-placeholder"></div>
                 </div>
-                <button class="p-1 hover:bg-gray-700 rounded">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                    />
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                    />
-                  </svg>
-                </button>
               </div>
-              <!-- 音量滑块 -->
-              <div class="relative">
-                <input
-                  v-model.number="volume"
-                  type="range"
-                  min="0"
-                  max="100"
-                  class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
+
+              <!-- 当前直播推流音频 -->
+              <div class="preview-section">
+                <h4 class="section-subtitle">当前直播推流音频</h4>
+                <div class="audio-section">
+                  <p class="audio-status">未检测到音频设备</p>
+                  <a-button size="small" type="default" class="refresh-btn">刷新</a-button>
+                  <!-- 音频电平表 -->
+                  <div class="audio-meter">
+                    <div
+                      v-for="(bar, index) in audioBars"
+                      :key="index"
+                      :class="['audio-bar', `audio-bar-${bar}`]"
+                      :style="{ height: `${(index + 1) * 12}%` }"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 扬声器 -->
+              <div class="preview-section">
+                <h4 class="section-subtitle">扬声器</h4>
+                <div class="speaker-section">
+                  <div class="speaker-header">
+                    <a-space>
+                      <div class="flex items-center gap-2">
+                        <SoundOutlined class="white-icon" />
+                        <span class="text-white">扩音器</span>
+                      </div>
+                    </a-space>
+                    <a-button type="text" size="small" class="icon-btn white-icon-btn">
+                      <template #icon>
+                        <SettingOutlined class="white-icon" />
+                      </template>
+                    </a-button>
+                  </div>
+                  <a-slider
+                    v-model:value="volume"
+                    :min="0"
+                    :max="100"
+                    :tooltip-formatter="(val: number) => `${val}%`"
+                    class="volume-slider"
+                  />
+                </div>
+              </div>
+            </a-tab-pane>
+
+            <!-- 房间消息内容 -->
+            <a-tab-pane key="message">
+              <div class="message-section">
+                <a-empty
+                  description="暂无消息"
+                  :image-style="{ height: '60px' }"
+                  class="empty-message"
                 />
-                <div
-                  class="absolute top-0 left-0 w-full h-2 bg-gray-700 rounded-lg pointer-events-none"
-                >
-                  <div class="h-2 bg-blue-600 rounded-lg" :style="{ width: `${volume}%` }"></div>
+              </div>
+            </a-tab-pane>
+
+            <!-- 观众榜单内容 -->
+            <a-tab-pane key="audience">
+              <div class="audience-section">
+                <div class="audience-header">
+                  <h4 class="audience-title">在线观众榜</h4>
+                  <a-button type="text" size="small" class="icon-btn">
+                    <template #icon>
+                      <ReloadOutlined />
+                    </template>
+                  </a-button>
+                </div>
+                <div class="audience-content">
+                  <p class="audience-placeholder">展示本场观众榜单</p>
                 </div>
               </div>
-            </div>
-          </div>
+            </a-tab-pane>
+          </a-tabs>
         </div>
-
-        <!-- 房间消息内容 -->
-        <div v-if="activeTab === 'message'" class="flex-1 overflow-y-auto p-4">
-          <p class="text-gray-400 text-sm">暂无消息</p>
-        </div>
-      </div>
-    </div>
+      </a-layout-sider>
+    </a-layout>
 
     <!-- 底部状态栏 -->
-    <div
-      class="h-12 bg-gray-800 border-t border-gray-700 flex items-center justify-center gap-6 text-sm"
-    >
-      <div class="flex items-center gap-2">
-        <span class="text-gray-400">网络情况:</span>
-        <span class="text-green-500">优秀</span>
+    <a-layout-footer class="status-footer">
+      <div class="status-items-wrapper">
+        <a-space size="large" class="status-items">
+          <a-space size="small">
+            <span class="status-label">网络情况:</span>
+            <a-tag color="success">优秀</a-tag>
+          </a-space>
+          <a-space size="small">
+            <span class="status-label">丢包率:</span>
+            <span>0%</span>
+          </a-space>
+          <a-space size="small">
+            <span class="status-label">分辨率:</span>
+            <span>{{ streamStats.resolution || '-' }}</span>
+          </a-space>
+          <a-space size="small">
+            <span class="status-label">帧率:</span>
+            <span>{{ streamStats.frameRate || 0 }}</span>
+          </a-space>
+          <a-space size="small">
+            <span class="status-label">码率:</span>
+            <span>{{ streamStats.bitrate || '0' }}kbps</span>
+          </a-space>
+        </a-space>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="text-gray-400">丢包率:</span>
-        <span>0%</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="text-gray-400">分辨率:</span>
-        <span>{{ streamStats.resolution || '-' }}</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="text-gray-400">帧率:</span>
-        <span>{{ streamStats.frameRate || 0 }}</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="text-gray-400">码率:</span>
-        <span>{{ streamStats.bitrate || '0' }}kbps</span>
-      </div>
-    </div>
+    </a-layout-footer>
+
+    <!-- 媒体文件弹窗 -->
+    <MediaFileModal v-model:open="mediaFileModalVisible" @confirm="handleMediaFileConfirm" />
+
+    <!-- 摄像设备弹窗 -->
+    <CameraModal
+      v-model:open="cameraModalVisible"
+      :camera-list="cameraList"
+      @confirm="handleCameraConfirm"
+    />
+
+    <!-- 文字素材弹窗 -->
+    <TextMaterialModal
+      v-model:open="textMaterialModalVisible"
+      @confirm="handleTextMaterialConfirm"
+    />
+
+    <!-- 设置弹窗 -->
+    <SettingsModal v-model:open="settingsModalVisible" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import {
+  ReloadOutlined,
+  ClockCircleOutlined,
+  EyeOutlined,
+  PlusOutlined,
+  ShoppingOutlined,
+  StarOutlined,
+  SettingOutlined,
+  SoundOutlined,
+  CameraOutlined,
+  DesktopOutlined,
+  PlayCircleOutlined,
+  PictureOutlined,
+  FontSizeOutlined,
+  DeleteOutlined,
+} from '@ant-design/icons-vue'
+import { Empty } from 'ant-design-vue'
 import { useZegoStore } from '../stores/zego'
+import MediaFileModal from '../components/MediaFileModal.vue'
+import CameraModal from '../components/CameraModal.vue'
+import TextMaterialModal from '../components/TextMaterialModal.vue'
+import SettingsModal from '../components/SettingsModal.vue'
 
 const zegoStore = useZegoStore()
-const activeTab = ref<'preview' | 'message'>('preview')
+const activeTab = ref<'preview' | 'message' | 'audience'>('preview')
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
@@ -425,6 +343,110 @@ const streamStats = ref({
 })
 
 const audioBars = ref(['green', 'green', 'yellow', 'yellow', 'red', 'red', 'red'])
+
+const materialButtons = [
+  { key: 'camera', label: '摄像设备', icon: CameraOutlined },
+  { key: 'screen', label: '屏幕共享', icon: DesktopOutlined },
+  { key: 'media', label: '媒体文件', icon: PlayCircleOutlined },
+  { key: 'image', label: '图片素材', icon: PictureOutlined },
+  { key: 'text', label: '文字素材', icon: FontSizeOutlined },
+  { key: 'settings', label: '设置', icon: SettingOutlined },
+]
+
+const selectedMaterialKeys = ref<string[]>([])
+const materialList = ref<Array<{ id: string; name: string; type: string }>>([])
+
+// 摄像设备数据
+const cameraList = ref<Array<{ id: string; name: string }>>([
+  { id: '1', name: '摄像头 1' },
+  { id: '2', name: '摄像头 2' },
+])
+
+const showSettingsModal = () => {
+  settingsModalVisible.value = true
+}
+
+// 弹窗状态
+const mediaFileModalVisible = ref(false)
+const cameraModalVisible = ref(false)
+const textMaterialModalVisible = ref(false)
+const settingsModalVisible = ref(false)
+
+const handleMaterialClick = (key: string) => {
+  switch (key) {
+    case 'media':
+      mediaFileModalVisible.value = true
+      break
+    case 'camera':
+      cameraModalVisible.value = true
+      break
+    case 'image':
+      handleImageUpload()
+      break
+    case 'text':
+      textMaterialModalVisible.value = true
+      break
+    case 'settings':
+      showSettingsModal()
+      break
+    default:
+      console.log('点击素材:', key)
+  }
+}
+
+const handleImageUpload = () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = (e: Event) => {
+    const target = e.target as HTMLInputElement
+    const file = target.files?.[0]
+    if (file) {
+      const newMaterial = {
+        id: Date.now().toString(),
+        name: file.name,
+        type: 'image',
+      }
+      materialList.value.push(newMaterial)
+    }
+  }
+  input.click()
+}
+
+const handleMediaFileConfirm = (data: { source: 'local' | 'network'; path: string }) => {
+  const newMaterial = {
+    id: Date.now().toString(),
+    name: data.path,
+    type: 'media',
+  }
+  materialList.value.push(newMaterial)
+}
+
+const handleCameraConfirm = (cameraId: string) => {
+  const camera = cameraList.value.find(c => c.id === cameraId)
+  const newMaterial = {
+    id: Date.now().toString(),
+    name: camera?.name || '摄像设备',
+    type: 'camera',
+  }
+  materialList.value.push(newMaterial)
+}
+
+const handleTextMaterialConfirm = (data: {
+  length: number
+  fontSize: number
+  textColor: string
+  bgColor: string
+  bgOpacity: number
+  content: string
+}) => {
+  const newMaterial = {
+    id: Date.now().toString(),
+    name: data.content,
+    type: 'text',
+  }
+  materialList.value.push(newMaterial)
+}
 
 // 更新当前时间
 const updateTime = () => {
@@ -478,3 +500,528 @@ onUnmounted(() => {
   zegoStore.destroy()
 })
 </script>
+
+<style scoped lang="css">
+.live-stream-container {
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background: #0f1419;
+  color: #fff;
+}
+
+/* 顶部栏 */
+.live-header {
+  height: 64px;
+  background: #1a1f2e;
+  border-bottom: 1px solid #2a2f3e;
+  padding: 0 16px;
+  line-height: 64px;
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 16px;
+  height: 100%;
+}
+
+.logo-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo-box {
+  width: 32px;
+  height: 32px;
+  background: #f35e45;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-text {
+  color: #fff;
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.logo-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.header-info {
+  color: #8c8c8c;
+  font-size: 14px;
+}
+
+.info-text {
+  color: #fff;
+}
+
+.icon-btn {
+  color: #8c8c8c;
+}
+
+.icon-btn:hover {
+  color: #1890ff;
+  background: rgba(24, 144, 255, 0.1);
+}
+
+.resolution-tag-header {
+  background: #252a3a;
+  border-color: #2a2f3e;
+  color: #fff;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  margin: 0;
+}
+
+.header-settings-btn {
+  color: #fff;
+}
+
+.header-settings-btn:hover {
+  color: #1890ff;
+  background: rgba(24, 144, 255, 0.1);
+}
+
+/* 主布局 */
+.main-layout {
+  height: calc(100vh - 64px - 48px);
+  background: #0f1419;
+}
+
+/* 左侧边栏 */
+.left-sider {
+  background: #1a1f2e !important;
+  border-right: 1px solid #2a2f3e;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-section {
+  padding: 16px;
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 16px;
+}
+
+.material-btn {
+  height: auto;
+  padding: 16px 8px;
+  background: #252a3a;
+  border: none;
+  border-radius: 8px;
+}
+
+.material-btn:hover {
+  background: #2f3545;
+}
+
+.material-btn-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.material-icon {
+  font-size: 32px;
+  color: #8c8c8c;
+}
+
+.material-label {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+/* 中央区域 */
+.center-content {
+  padding: 16px;
+  background: #0f1419;
+  display: flex;
+  flex-direction: column;
+}
+
+.video-preview {
+  flex: 1;
+  background: #000;
+  border-radius: 8px;
+  position: relative;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-placeholder {
+  color: #595959;
+  font-size: 14px;
+}
+
+.control-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.control-btn {
+  background: #252a3a;
+  border-color: #2a2f3e;
+  color: #fff;
+}
+
+.control-btn:hover {
+  background: #2f3545;
+  border-color: #3a3f4e;
+  color: #fff;
+}
+
+.control-btn.icon-only {
+  width: 32px;
+  padding: 0;
+}
+
+/* 右侧边栏 */
+.right-sider {
+  background: #1a1f2e !important;
+  border-left: 1px solid #2a2f3e;
+}
+
+.sider-header {
+  padding: 16px;
+  border-bottom: 1px solid #2a2f3e;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.preview-tabs :deep(.ant-tabs-tab) {
+  color: #8c8c8c;
+  padding: 4px 12px;
+}
+
+.preview-tabs :deep(.ant-tabs-tab-active) {
+  color: #1890ff;
+}
+
+.preview-tabs :deep(.ant-tabs-ink-bar) {
+  background: #1890ff;
+}
+
+.stream-btn {
+  font-weight: 600;
+}
+
+.sider-content {
+  padding: 16px;
+  height: calc(100% - 73px);
+  overflow-y: auto;
+}
+
+.hidden-tabs :deep(.ant-tabs-nav) {
+  display: none;
+}
+
+.preview-section {
+  margin-bottom: 24px;
+}
+
+.section-subtitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.preview-video {
+  background: #252a3a;
+  border-radius: 8px;
+  aspect-ratio: 16/9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.streaming-placeholder {
+  width: 100%;
+  height: 100%;
+  background: #2f3545;
+  border-radius: 8px;
+}
+
+.audio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-status {
+  font-size: 14px;
+  color: #8c8c8c;
+  margin: 0;
+}
+
+.refresh-btn {
+  width: fit-content;
+  background: #252a3a;
+  border-color: #2a2f3e;
+  color: #fff;
+}
+
+.audio-meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+  margin-top: 8px;
+}
+
+.audio-bar {
+  width: 4px;
+  border-radius: 2px;
+  min-height: 4px;
+}
+
+.audio-bar-green {
+  background: #52c41a;
+}
+
+.audio-bar-yellow {
+  background: #faad14;
+}
+
+.audio-bar-red {
+  background: #ff4d4f;
+}
+
+.speaker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.speaker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.white-icon {
+  color: #fff !important;
+}
+
+.white-icon-btn {
+  color: #fff !important;
+}
+
+.white-icon-btn:hover {
+  color: #1890ff !important;
+  background: rgba(24, 144, 255, 0.1);
+}
+
+/* 素材列表区域 */
+.material-list-section {
+  margin-top: 16px;
+  border-top: 1px solid #2a2f3e;
+  padding-top: 16px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.material-menu {
+  background: transparent;
+  border: none;
+}
+
+.material-menu :deep(.ant-menu-item-group-title) {
+  color: #8c8c8c;
+  font-size: 12px;
+  padding: 8px 16px;
+}
+
+.material-menu-item {
+  margin: 4px 0;
+}
+
+.material-menu-item :deep(.ant-menu-item) {
+  color: #8c8c8c;
+  border-radius: 4px;
+  margin: 0 8px;
+}
+
+.material-menu-item :deep(.ant-menu-item:hover) {
+  background: #2f3545;
+  color: #fff;
+}
+
+.material-menu-item :deep(.ant-menu-item-selected) {
+  background: #1890ff;
+  color: #fff;
+}
+
+.material-item-label {
+  flex: 1;
+}
+
+.material-delete-btn {
+  color: #8c8c8c;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.material-menu-item:hover .material-delete-btn {
+  opacity: 1;
+}
+
+.material-delete-btn:hover {
+  color: #ff4d4f;
+}
+
+.volume-slider {
+  margin: 0;
+}
+
+.volume-slider :deep(.ant-slider-track) {
+  background: #1890ff;
+}
+
+.volume-slider :deep(.ant-slider-handle) {
+  border-color: #1890ff;
+}
+
+.message-section {
+  padding: 24px 0;
+}
+
+.empty-message :deep(.ant-empty-description) {
+  color: #8c8c8c;
+}
+
+/* 观众榜单区域 */
+.audience-section {
+  padding: 16px;
+  background: #252a3a;
+  border-radius: 8px;
+  min-height: 200px;
+}
+
+.audience-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.audience-title {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.audience-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+.audience-placeholder {
+  color: #8c8c8c;
+  font-size: 14px;
+  margin: 0;
+  text-align: center;
+}
+
+/* 底部状态栏 */
+.status-footer {
+  height: 48px;
+  background: #1a1f2e;
+  border-top: 1px solid #2a2f3e;
+  padding: 0 24px;
+  line-height: 48px;
+}
+
+.status-items {
+  width: 100%;
+  justify-content: center;
+}
+
+.status-label {
+  color: #8c8c8c;
+  font-size: 14px;
+}
+
+/* Ant Design 组件样式覆盖 */
+:deep(.ant-layout-header) {
+  padding: 0;
+}
+
+:deep(.ant-layout-sider) {
+  background: #1a1f2e;
+}
+
+:deep(.ant-layout-content) {
+  background: #0f1419;
+}
+
+:deep(.ant-layout-footer) {
+  padding: 0;
+  background: #1a1f2e;
+}
+
+:deep(.ant-btn-primary) {
+  background: #1890ff;
+  border-color: #1890ff;
+}
+
+:deep(.ant-btn-primary:hover) {
+  background: #40a9ff;
+  border-color: #40a9ff;
+}
+
+:deep(.ant-btn-dangerous) {
+  background: #ff4d4f;
+  border-color: #ff4d4f;
+}
+
+:deep(.ant-btn-dangerous:hover) {
+  background: #ff7875;
+  border-color: #ff7875;
+}
+
+:deep(.ant-empty) {
+  color: #8c8c8c;
+}
+
+:deep(.ant-tag) {
+  background: transparent;
+  border: 1px solid #52c41a;
+  color: #52c41a;
+}
+
+/* 空状态 */
+.material-empty {
+  padding: 40px 16px;
+  text-align: center;
+}
+
+.material-empty-state :deep(.ant-empty-description) {
+  color: #8c8c8c;
+}
+</style>

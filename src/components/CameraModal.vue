@@ -10,6 +10,7 @@
     <div class="modal-content">
       <div class="camera-list">
         <a-select
+          v-if="!isLoading && cameraList.length > 0"
           v-model:value="selectedCamera"
           placeholder="请选择摄像设备"
           class="camera-select"
@@ -19,6 +20,10 @@
             {{ camera.name }}
           </a-select-option>
         </a-select>
+        <div v-if="isLoading" class="loading-tip">正在检测摄像头设备...</div>
+        <div v-if="!isLoading && cameraList.length === 0" class="empty-tip">
+          检测不到可用的摄像设备信息
+        </div>
       </div>
       <div class="modal-footer">
         <a-button @click="handleCancel">取消</a-button>
@@ -29,11 +34,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
+import { message } from 'ant-design-vue'
 
 interface Props {
   open: boolean
-  cameraList: Array<{ id: string; name: string }>
 }
 
 interface Emits {
@@ -41,17 +46,60 @@ interface Emits {
   (e: 'confirm', cameraId: string): void
 }
 
+interface CameraDevice {
+  id: string
+  name: string
+}
+
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const visible = ref(props.open)
 const selectedCamera = ref<string>('')
+const cameraList = ref<CameraDevice[]>([])
+const isLoading = ref(false)
+
+// 获取摄像头设备列表
+const enumDevices = async () => {
+  try {
+    isLoading.value = true
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zg = (window as any).zg
+    if (!zg) {
+      message.error('ZEGO 引擎未初始化')
+      return
+    }
+
+    const deviceInfo = await zg.enumDevices()
+
+    if (deviceInfo && deviceInfo.cameras && deviceInfo.cameras.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      cameraList.value = deviceInfo.cameras.map((item: any, index: number) => {
+        return {
+          id: item.deviceID || '',
+          name: item.deviceName || `camera${index}`,
+        }
+      })
+    } else {
+      cameraList.value = []
+    }
+  } catch (error) {
+    console.error('获取摄像头设备失败:', error)
+    message.error('获取摄像头设备失败')
+    cameraList.value = []
+  } finally {
+    isLoading.value = false
+  }
+}
 
 watch(
   () => props.open,
   newVal => {
     visible.value = newVal
-    if (!newVal) {
+    if (newVal) {
+      // 打开弹窗时获取设备列表
+      enumDevices()
+    } else {
       selectedCamera.value = ''
     }
   }
@@ -65,12 +113,19 @@ const handleConfirm = () => {
   if (selectedCamera.value) {
     emit('confirm', selectedCamera.value)
     visible.value = false
+  } else {
+    message.warning('请选择摄像设备')
   }
 }
 
 const handleCancel = () => {
   visible.value = false
 }
+
+onMounted(() => {
+  // 组件挂载时也可以尝试获取设备列表
+  enumDevices()
+})
 </script>
 
 <style scoped lang="css">
@@ -89,6 +144,15 @@ const handleCancel = () => {
 
 .camera-select :deep(.ant-select-selector) {
   color: #000;
+}
+
+.loading-tip,
+.empty-tip {
+  margin-top: 8px;
+  color: #8c8c8c;
+  font-size: 14px;
+  text-align: center;
+  padding: 16px;
 }
 
 .modal-footer {

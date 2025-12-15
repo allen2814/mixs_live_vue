@@ -31,80 +31,22 @@
             <span class="info-text">直播时间: {{ currentTime }}</span>
           </a-space>
         </div>
+
+        <!-- 测试前置条件按钮 -->
+        <div class="header-info">
+          <a-button type="default" size="small" @click="showLoginModal"> 测试前置条件 </a-button>
+        </div>
       </div>
     </a-layout-header>
 
     <!-- 主内容区 -->
     <a-layout class="main-layout">
       <!-- 左侧边栏 -->
-      <a-layout-sider
-        class="left-sider"
-        width="256"
-        theme="dark"
-        :collapsible="false"
-        style="display: flex; flex-direction: column"
-      >
-        <!-- 直播素材添加区域 -->
-        <div class="material-section">
-          <h3 class="section-title">直播设置</h3>
-          <a-row :gutter="[12, 12]">
-            <a-col v-for="item in materialButtons" :key="item.key" :span="12">
-              <a-button
-                type="text"
-                block
-                class="material-btn"
-                @click="handleMaterialClick(item.key)"
-              >
-                <div class="material-btn-content">
-                  <component :is="item.icon" class="material-icon" />
-                  <span class="material-label">{{ item.label }}</span>
-                </div>
-              </a-button>
-            </a-col>
-          </a-row>
-        </div>
-
-        <!-- 素材列表 -->
-        <div class="material-list-section">
-          <a-menu
-            v-model:selectedKeys="selectedMaterialKeys"
-            mode="inline"
-            theme="dark"
-            class="material-menu"
-          >
-            <a-menu-item-group title="直播素材添加">
-              <template v-if="materialList.length === 0">
-                <div class="material-empty">
-                  <a-empty
-                    description="暂无素材"
-                    :image-style="{ height: '80px' }"
-                    class="material-empty-state"
-                  />
-                </div>
-              </template>
-              <template v-else>
-                <a-menu-item
-                  v-for="material in materialList"
-                  :key="material.id"
-                  class="material-menu-item"
-                >
-                  <template #icon>
-                    <EyeOutlined />
-                  </template>
-                  <span class="material-item-label">{{ material.name }}</span>
-                  <template #extra>
-                    <a-button type="text" size="small" class="material-delete-btn">
-                      <template #icon>
-                        <DeleteOutlined />
-                      </template>
-                    </a-button>
-                  </template>
-                </a-menu-item>
-              </template>
-            </a-menu-item-group>
-          </a-menu>
-        </div>
-      </a-layout-sider>
+      <MaterialSidebar
+        @material-added="handleMaterialAdded"
+        @material-deleted="handleMaterialDeleted"
+        @screen-share-start="handleScreenShare"
+      />
 
       <!-- 中央区域 -->
       <a-layout-content class="center-content">
@@ -145,115 +87,12 @@
       </a-layout-content>
 
       <!-- 右侧边栏 -->
-      <a-layout-sider class="right-sider" width="320" theme="dark" :collapsible="false">
-        <!-- 顶部标签和按钮 -->
-        <div class="sider-header">
-          <a-tabs
-            v-model:active-key="activeTab"
-            size="small"
-            class="preview-tabs"
-            :tab-bar-style="{ margin: 0 }"
-          >
-            <a-tab-pane key="preview" tab="推流预览" />
-            <a-tab-pane key="message" tab="房间消息" />
-            <a-tab-pane key="audience" tab="观众" />
-          </a-tabs>
-        </div>
-
-        <!-- 推流预览内容 -->
-        <div class="sider-content">
-          <a-tabs v-model:active-key="activeTab" :render-tab-bar="() => null" class="hidden-tabs">
-            <a-tab-pane key="preview">
-              <!-- 当前直播推流画面 -->
-              <div class="preview-section">
-                <h4 class="section-subtitle">当前直播推流画面</h4>
-                <div class="preview-video">
-                  <a-empty
-                    v-if="!isStreaming"
-                    :image="Empty.PRESENTED_IMAGE_SIMPLE"
-                    description="未开始直播"
-                    :image-style="{ height: '48px' }"
-                  />
-                  <div v-else class="streaming-placeholder"></div>
-                </div>
-              </div>
-
-              <!-- 当前直播推流音频 -->
-              <div class="preview-section">
-                <h4 class="section-subtitle">当前直播推流音频</h4>
-                <div class="audio-section">
-                  <p class="audio-status">未检测到音频设备</p>
-                  <a-button size="small" type="default" class="refresh-btn">刷新</a-button>
-                  <!-- 音频电平表 -->
-                  <div class="audio-meter">
-                    <div
-                      v-for="(bar, index) in audioBars"
-                      :key="index"
-                      :class="['audio-bar', `audio-bar-${bar}`]"
-                      :style="{ height: `${(index + 1) * 12}%` }"
-                    ></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 扬声器 -->
-              <div class="preview-section">
-                <h4 class="section-subtitle">扬声器</h4>
-                <div class="speaker-section">
-                  <div class="speaker-header">
-                    <a-space>
-                      <div class="flex items-center gap-2">
-                        <SoundOutlined class="white-icon" />
-                        <span class="text-white">扩音器</span>
-                      </div>
-                    </a-space>
-                    <a-button type="text" size="small" class="icon-btn white-icon-btn">
-                      <template #icon>
-                        <SettingOutlined class="white-icon" />
-                      </template>
-                    </a-button>
-                  </div>
-                  <a-slider
-                    v-model:value="volume"
-                    :min="0"
-                    :max="100"
-                    :tooltip-formatter="(val: number) => `${val}%`"
-                    class="volume-slider"
-                  />
-                </div>
-              </div>
-            </a-tab-pane>
-
-            <!-- 房间消息内容 -->
-            <a-tab-pane key="message">
-              <div class="message-section">
-                <a-empty
-                  description="暂无消息"
-                  :image-style="{ height: '60px' }"
-                  class="empty-message"
-                />
-              </div>
-            </a-tab-pane>
-
-            <!-- 观众榜单内容 -->
-            <a-tab-pane key="audience">
-              <div class="audience-section">
-                <div class="audience-header">
-                  <h4 class="audience-title">在线观众榜</h4>
-                  <a-button type="text" size="small" class="icon-btn">
-                    <template #icon>
-                      <ReloadOutlined />
-                    </template>
-                  </a-button>
-                </div>
-                <div class="audience-content">
-                  <p class="audience-placeholder">展示本场观众榜单</p>
-                </div>
-              </div>
-            </a-tab-pane>
-          </a-tabs>
-        </div>
-      </a-layout-sider>
+      <RightSidebar
+        :is-streaming="isStreaming"
+        :volume="volume"
+        :audio-bars="audioBars"
+        @update:volume="(val: number) => (volume = val)"
+      />
     </a-layout>
 
     <!-- 底部状态栏 -->
@@ -284,24 +123,12 @@
       </div>
     </a-layout-footer>
 
-    <!-- 媒体文件弹窗 -->
-    <MediaFileModal v-model:open="mediaFileModalVisible" @confirm="handleMediaFileConfirm" />
-
-    <!-- 摄像设备弹窗 -->
-    <CameraModal
-      v-model:open="cameraModalVisible"
-      :camera-list="cameraList"
-      @confirm="handleCameraConfirm"
+    <!-- 登录弹窗 -->
+    <LoginModal
+      v-model:open="loginModalVisible"
+      @login-success="handleLoginSuccess"
+      @logout="handleLogout"
     />
-
-    <!-- 文字素材弹窗 -->
-    <TextMaterialModal
-      v-model:open="textMaterialModalVisible"
-      @confirm="handleTextMaterialConfirm"
-    />
-
-    <!-- 设置弹窗 -->
-    <SettingsModal v-model:open="settingsModalVisible" />
   </div>
 </template>
 
@@ -310,31 +137,21 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import {
   ReloadOutlined,
   ClockCircleOutlined,
-  EyeOutlined,
   PlusOutlined,
-  ShoppingOutlined,
   StarOutlined,
-  SettingOutlined,
-  SoundOutlined,
-  CameraOutlined,
-  DesktopOutlined,
-  PlayCircleOutlined,
-  PictureOutlined,
-  FontSizeOutlined,
-  DeleteOutlined,
 } from '@ant-design/icons-vue'
-import { Empty } from 'ant-design-vue'
 import { useZegoStore } from '../stores/zego'
-import MediaFileModal from '../components/MediaFileModal.vue'
-import CameraModal from '../components/CameraModal.vue'
-import TextMaterialModal from '../components/TextMaterialModal.vue'
-import SettingsModal from '../components/SettingsModal.vue'
+import { useRoomStore } from '../stores/room'
+import MaterialSidebar from '../components/MaterialSidebar.vue'
+import RightSidebar from '../components/RightSidebar.vue'
+import LoginModal from '../components/LoginModal.vue'
 
 const zegoStore = useZegoStore()
-const activeTab = ref<'preview' | 'message' | 'audience'>('preview')
+const roomStore = useRoomStore()
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
+const loginModalVisible = ref(false)
 
 const streamStats = ref({
   resolution: '',
@@ -344,108 +161,126 @@ const streamStats = ref({
 
 const audioBars = ref(['green', 'green', 'yellow', 'yellow', 'red', 'red', 'red'])
 
-const materialButtons = [
-  { key: 'camera', label: '摄像设备', icon: CameraOutlined },
-  { key: 'screen', label: '屏幕共享', icon: DesktopOutlined },
-  { key: 'media', label: '媒体文件', icon: PlayCircleOutlined },
-  { key: 'image', label: '图片素材', icon: PictureOutlined },
-  { key: 'text', label: '文字素材', icon: FontSizeOutlined },
-  { key: 'settings', label: '设置', icon: SettingOutlined },
-]
+// 屏幕共享相关
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const screenStream = ref<any>(null)
+const screenStreamID = ref<string>('')
+const isScreenSharing = ref(false)
 
-const selectedMaterialKeys = ref<string[]>([])
-const materialList = ref<Array<{ id: string; name: string; type: string }>>([])
-
-// 摄像设备数据
-const cameraList = ref<Array<{ id: string; name: string }>>([
-  { id: '1', name: '摄像头 1' },
-  { id: '2', name: '摄像头 2' },
-])
-
-const showSettingsModal = () => {
-  settingsModalVisible.value = true
+interface Material {
+  id: string
+  name: string
+  type: string
 }
 
-// 弹窗状态
-const mediaFileModalVisible = ref(false)
-const cameraModalVisible = ref(false)
-const textMaterialModalVisible = ref(false)
-const settingsModalVisible = ref(false)
+const materialList = ref<Material[]>([])
 
-const handleMaterialClick = (key: string) => {
-  switch (key) {
-    case 'media':
-      mediaFileModalVisible.value = true
-      break
-    case 'camera':
-      cameraModalVisible.value = true
-      break
-    case 'image':
-      handleImageUpload()
-      break
-    case 'text':
-      textMaterialModalVisible.value = true
-      break
-    case 'settings':
-      showSettingsModal()
-      break
-    default:
-      console.log('点击素材:', key)
+const handleMaterialAdded = (material: Material) => {
+  materialList.value.push(material)
+}
+
+const handleMaterialDeleted = (id: string) => {
+  const index = materialList.value.findIndex(m => m.id === id)
+  if (index > -1) {
+    materialList.value.splice(index, 1)
   }
 }
 
-const handleImageUpload = () => {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/*'
-  input.onchange = (e: Event) => {
-    const target = e.target as HTMLInputElement
-    const file = target.files?.[0]
-    if (file) {
-      const newMaterial = {
+// 屏幕共享功能
+const handleScreenShare = async () => {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zg = (window as any).zg
+    if (!zg) {
+      console.error('ZEGO 引擎未初始化')
+      return
+    }
+
+    if (isScreenSharing.value) {
+      // 停止屏幕共享
+      if (screenStream.value && screenStreamID.value) {
+        zg.stopPublishingStream(screenStreamID.value)
+        zg.destroyStream(screenStream.value)
+        screenStream.value = null
+        screenStreamID.value = ''
+      }
+      // 清理预览区域
+      const videoElement = document.querySelector('.video-preview') as HTMLElement
+      if (videoElement) {
+        videoElement.innerHTML = '<div class="video-placeholder"><span>视频预览区域</span></div>'
+      }
+      isScreenSharing.value = false
+    } else {
+      // 开始屏幕共享
+      const config = {
+        videoBitrate: {
+          bitrate: 3000,
+          startBitrate: 'target',
+        },
+        screen: {
+          audio: true,
+          video: {
+            frameRate: 20,
+            width: 1920,
+            height: 1080,
+            quality: 4,
+          },
+        },
+      }
+
+      // 创建屏幕流
+      screenStream.value = await zg.createZegoStream(config)
+
+      // 开始推流
+      screenStreamID.value = 'screen_' + Date.now()
+      zg.startPublishingStream(screenStreamID.value, screenStream.value, {
+        videoCodec: 'VP8',
+      })
+
+      // 在预览区域显示屏幕流
+      const videoElement = document.querySelector('.video-preview') as HTMLElement
+      if (videoElement && screenStream.value) {
+        // 清空预览区域
+        videoElement.innerHTML = ''
+        const videoContainer = document.createElement('div')
+        videoContainer.id = 'localVideo'
+        videoContainer.style.width = '100%'
+        videoContainer.style.height = '100%'
+        videoElement.appendChild(videoContainer)
+
+        // 使用 ZEGO SDK 的 playVideo 方法播放屏幕流
+        if (screenStream.value.playVideo) {
+          screenStream.value.playVideo(videoContainer, {
+            mirror: false,
+            objectFit: 'contain',
+          })
+        } else {
+          // 降级方案：直接使用 video 元素
+          const video = document.createElement('video')
+          video.autoplay = true
+          video.playsInline = true
+          video.style.width = '100%'
+          video.style.height = '100%'
+          video.style.objectFit = 'contain'
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          video.srcObject = (screenStream.value as any).getMediaStream?.() || screenStream.value
+          videoContainer.appendChild(video)
+        }
+      }
+
+      isScreenSharing.value = true
+
+      // 添加到素材列表
+      const newMaterial: Material = {
         id: Date.now().toString(),
-        name: file.name,
-        type: 'image',
+        name: '屏幕共享',
+        type: 'screen',
       }
       materialList.value.push(newMaterial)
     }
+  } catch (error) {
+    console.error('屏幕共享失败:', error)
   }
-  input.click()
-}
-
-const handleMediaFileConfirm = (data: { source: 'local' | 'network'; path: string }) => {
-  const newMaterial = {
-    id: Date.now().toString(),
-    name: data.path,
-    type: 'media',
-  }
-  materialList.value.push(newMaterial)
-}
-
-const handleCameraConfirm = (cameraId: string) => {
-  const camera = cameraList.value.find(c => c.id === cameraId)
-  const newMaterial = {
-    id: Date.now().toString(),
-    name: camera?.name || '摄像设备',
-    type: 'camera',
-  }
-  materialList.value.push(newMaterial)
-}
-
-const handleTextMaterialConfirm = (data: {
-  length: number
-  fontSize: number
-  textColor: string
-  bgColor: string
-  bgOpacity: number
-  content: string
-}) => {
-  const newMaterial = {
-    id: Date.now().toString(),
-    name: data.content,
-    type: 'text',
-  }
-  materialList.value.push(newMaterial)
 }
 
 // 更新当前时间
@@ -457,6 +292,44 @@ const updateTime = () => {
   const hours = String(now.getHours()).padStart(2, '0')
   const minutes = String(now.getMinutes()).padStart(2, '0')
   currentTime.value = `${year}-${month}-${day} ${hours}:${minutes}`
+}
+
+const showLoginModal = () => {
+  loginModalVisible.value = true
+}
+
+const handleLoginSuccess = () => {
+  console.log('登录成功')
+  // 初始化房间状态监听
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (zg) {
+    // 房间状态监听
+    zg.on('roomStateUpdate', (roomId: string, state: string) => {
+      console.log('房间状态更新:', roomId, state)
+      if (state === 'CONNECTED') {
+        console.log('房间连接成功')
+      } else if (state === 'DISCONNECTED') {
+        console.log('房间断开连接')
+        roomStore.clearRoomInfo()
+      }
+    })
+  }
+}
+
+const handleLogout = () => {
+  // 清理屏幕共享
+  if (isScreenSharing.value && screenStream.value) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zg = (window as any).zg
+    if (zg && screenStreamID.value) {
+      zg.stopPublishingStream(screenStreamID.value)
+      zg.destroyStream(screenStream.value)
+      screenStream.value = null
+      screenStreamID.value = ''
+      isScreenSharing.value = false
+    }
+  }
 }
 
 const toggleStreaming = async () => {
@@ -598,56 +471,6 @@ onUnmounted(() => {
   background: #0f1419;
 }
 
-/* 左侧边栏 */
-.left-sider {
-  background: #1a1f2e !important;
-  border-right: 1px solid #2a2f3e;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.material-section {
-  padding: 16px;
-  flex-shrink: 0;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  margin-bottom: 16px;
-}
-
-.material-btn {
-  height: auto;
-  padding: 16px 8px;
-  background: #252a3a;
-  border: none;
-  border-radius: 8px;
-}
-
-.material-btn:hover {
-  background: #2f3545;
-}
-
-.material-btn-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.material-icon {
-  font-size: 32px;
-  color: #8c8c8c;
-}
-
-.material-label {
-  font-size: 12px;
-  color: #8c8c8c;
-}
-
 /* 中央区域 */
 .center-content {
   padding: 16px;
@@ -695,257 +518,8 @@ onUnmounted(() => {
   padding: 0;
 }
 
-/* 右侧边栏 */
-.right-sider {
-  background: #1a1f2e !important;
-  border-left: 1px solid #2a2f3e;
-}
-
-.sider-header {
-  padding: 16px;
-  border-bottom: 1px solid #2a2f3e;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.preview-tabs :deep(.ant-tabs-tab) {
-  color: #8c8c8c;
-  padding: 4px 12px;
-}
-
-.preview-tabs :deep(.ant-tabs-tab-active) {
-  color: #1890ff;
-}
-
-.preview-tabs :deep(.ant-tabs-ink-bar) {
-  background: #1890ff;
-}
-
 .stream-btn {
   font-weight: 600;
-}
-
-.sider-content {
-  padding: 16px;
-  height: calc(100% - 73px);
-  overflow-y: auto;
-}
-
-.hidden-tabs :deep(.ant-tabs-nav) {
-  display: none;
-}
-
-.preview-section {
-  margin-bottom: 24px;
-}
-
-.section-subtitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  margin-bottom: 12px;
-}
-
-.preview-video {
-  background: #252a3a;
-  border-radius: 8px;
-  aspect-ratio: 16/9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.streaming-placeholder {
-  width: 100%;
-  height: 100%;
-  background: #2f3545;
-  border-radius: 8px;
-}
-
-.audio-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.audio-status {
-  font-size: 14px;
-  color: #8c8c8c;
-  margin: 0;
-}
-
-.refresh-btn {
-  width: fit-content;
-  background: #252a3a;
-  border-color: #2a2f3e;
-  color: #fff;
-}
-
-.audio-meter {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 24px;
-  margin-top: 8px;
-}
-
-.audio-bar {
-  width: 4px;
-  border-radius: 2px;
-  min-height: 4px;
-}
-
-.audio-bar-green {
-  background: #52c41a;
-}
-
-.audio-bar-yellow {
-  background: #faad14;
-}
-
-.audio-bar-red {
-  background: #ff4d4f;
-}
-
-.speaker-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.speaker-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.white-icon {
-  color: #fff !important;
-}
-
-.white-icon-btn {
-  color: #fff !important;
-}
-
-.white-icon-btn:hover {
-  color: #1890ff !important;
-  background: rgba(24, 144, 255, 0.1);
-}
-
-/* 素材列表区域 */
-.material-list-section {
-  margin-top: 16px;
-  border-top: 1px solid #2a2f3e;
-  padding-top: 16px;
-  flex: 1;
-  overflow-y: auto;
-}
-
-.material-menu {
-  background: transparent;
-  border: none;
-}
-
-.material-menu :deep(.ant-menu-item-group-title) {
-  color: #8c8c8c;
-  font-size: 12px;
-  padding: 8px 16px;
-}
-
-.material-menu-item {
-  margin: 4px 0;
-}
-
-.material-menu-item :deep(.ant-menu-item) {
-  color: #8c8c8c;
-  border-radius: 4px;
-  margin: 0 8px;
-}
-
-.material-menu-item :deep(.ant-menu-item:hover) {
-  background: #2f3545;
-  color: #fff;
-}
-
-.material-menu-item :deep(.ant-menu-item-selected) {
-  background: #1890ff;
-  color: #fff;
-}
-
-.material-item-label {
-  flex: 1;
-}
-
-.material-delete-btn {
-  color: #8c8c8c;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.material-menu-item:hover .material-delete-btn {
-  opacity: 1;
-}
-
-.material-delete-btn:hover {
-  color: #ff4d4f;
-}
-
-.volume-slider {
-  margin: 0;
-}
-
-.volume-slider :deep(.ant-slider-track) {
-  background: #1890ff;
-}
-
-.volume-slider :deep(.ant-slider-handle) {
-  border-color: #1890ff;
-}
-
-.message-section {
-  padding: 24px 0;
-}
-
-.empty-message :deep(.ant-empty-description) {
-  color: #8c8c8c;
-}
-
-/* 观众榜单区域 */
-.audience-section {
-  padding: 16px;
-  background: #252a3a;
-  border-radius: 8px;
-  min-height: 200px;
-}
-
-.audience-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.audience-title {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.audience-content {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 150px;
-}
-
-.audience-placeholder {
-  color: #8c8c8c;
-  font-size: 14px;
-  margin: 0;
-  text-align: center;
 }
 
 /* 底部状态栏 */
@@ -1013,15 +587,5 @@ onUnmounted(() => {
   background: transparent;
   border: 1px solid #52c41a;
   color: #52c41a;
-}
-
-/* 空状态 */
-.material-empty {
-  padding: 40px 16px;
-  text-align: center;
-}
-
-.material-empty-state :deep(.ant-empty-description) {
-  color: #8c8c8c;
 }
 </style>

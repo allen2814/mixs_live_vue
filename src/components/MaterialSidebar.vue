@@ -1,0 +1,368 @@
+<template>
+  <a-layout-sider
+    class="left-sider"
+    width="256"
+    theme="dark"
+    :collapsible="false"
+    style="display: flex; flex-direction: column"
+  >
+    <!-- 直播素材添加区域 -->
+    <div class="material-section">
+      <h3 class="section-title">直播设置</h3>
+      <a-row :gutter="[12, 12]">
+        <a-col v-for="item in materialButtons" :key="item.key" :span="12">
+          <a-button type="text" block class="material-btn" @click="handleMaterialClick(item.key)">
+            <div class="material-btn-content">
+              <component :is="item.icon" class="material-icon" />
+              <span class="material-label">{{ item.label }}</span>
+            </div>
+          </a-button>
+        </a-col>
+      </a-row>
+    </div>
+
+    <!-- 素材列表 -->
+    <div class="material-list-section">
+      <a-menu
+        v-model:selected-keys="selectedMaterialKeys"
+        mode="inline"
+        theme="dark"
+        class="material-menu"
+      >
+        <a-menu-item-group title="直播素材添加">
+          <template v-if="materialList.length === 0">
+            <div class="material-empty">
+              <a-empty
+                description="暂无素材"
+                :image-style="{ height: '80px' }"
+                class="material-empty-state"
+              />
+            </div>
+          </template>
+          <template v-else>
+            <a-menu-item
+              v-for="material in materialList"
+              :key="material.id"
+              class="material-menu-item"
+            >
+              <template #icon>
+                <EyeOutlined />
+              </template>
+              <span class="material-item-label">{{ material.name }}</span>
+              <template #extra>
+                <a-button
+                  type="text"
+                  size="small"
+                  class="material-delete-btn"
+                  @click.stop="handleDeleteMaterial(material.id)"
+                >
+                  <template #icon>
+                    <DeleteOutlined />
+                  </template>
+                </a-button>
+              </template>
+            </a-menu-item>
+          </template>
+        </a-menu-item-group>
+      </a-menu>
+    </div>
+
+    <!-- 媒体文件弹窗 -->
+    <MediaFileModal v-model:open="mediaFileModalVisible" @confirm="handleMediaFileConfirm" />
+
+    <!-- 摄像设备弹窗 -->
+    <CameraModal v-model:open="cameraModalVisible" @confirm="handleCameraConfirm" />
+
+    <!-- 文字素材弹窗 -->
+    <TextMaterialModal
+      v-model:open="textMaterialModalVisible"
+      @confirm="handleTextMaterialConfirm"
+    />
+
+    <!-- 设置弹窗 -->
+    <SettingsModal v-model:open="settingsModalVisible" />
+  </a-layout-sider>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import {
+  CameraOutlined,
+  DesktopOutlined,
+  PlayCircleOutlined,
+  PictureOutlined,
+  FontSizeOutlined,
+  SettingOutlined,
+  EyeOutlined,
+  DeleteOutlined,
+} from '@ant-design/icons-vue'
+import MediaFileModal from './MediaFileModal.vue'
+import CameraModal from './CameraModal.vue'
+import TextMaterialModal from './TextMaterialModal.vue'
+import SettingsModal from './SettingsModal.vue'
+
+interface Material {
+  id: string
+  name: string
+  type: string
+}
+
+interface Emits {
+  (e: 'material-added', material: Material): void
+  (e: 'material-deleted', id: string): void
+  (e: 'screen-share-start'): void
+}
+
+const emit = defineEmits<Emits>()
+
+const materialButtons = [
+  { key: 'camera', label: '摄像设备', icon: CameraOutlined },
+  { key: 'screen', label: '屏幕共享', icon: DesktopOutlined },
+  { key: 'media', label: '媒体文件', icon: PlayCircleOutlined },
+  { key: 'image', label: '图片素材', icon: PictureOutlined },
+  { key: 'text', label: '文字素材', icon: FontSizeOutlined },
+  { key: 'settings', label: '设置', icon: SettingOutlined },
+]
+
+const selectedMaterialKeys = ref<string[]>([])
+const materialList = ref<Material[]>([])
+
+// 弹窗状态
+const mediaFileModalVisible = ref(false)
+const cameraModalVisible = ref(false)
+const textMaterialModalVisible = ref(false)
+const settingsModalVisible = ref(false)
+
+const handleMaterialClick = (key: string) => {
+  switch (key) {
+    case 'media':
+      mediaFileModalVisible.value = true
+      break
+    case 'camera':
+      cameraModalVisible.value = true
+      break
+    case 'image':
+      handleImageUpload()
+      break
+    case 'text':
+      textMaterialModalVisible.value = true
+      break
+    case 'settings':
+      settingsModalVisible.value = true
+      break
+    case 'screen':
+      handleScreenShare()
+      break
+    default:
+      console.log('点击素材:', key)
+  }
+}
+
+const handleImageUpload = () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = (e: Event) => {
+    const target = e.target as HTMLInputElement
+    const file = target.files?.[0]
+    if (file) {
+      const newMaterial: Material = {
+        id: Date.now().toString(),
+        name: file.name,
+        type: 'image',
+      }
+      materialList.value.push(newMaterial)
+      emit('material-added', newMaterial)
+    }
+  }
+  input.click()
+}
+
+const handleScreenShare = () => {
+  emit('screen-share-start')
+}
+
+const handleMediaFileConfirm = (data: { source: 'local' | 'network'; path: string }) => {
+  const newMaterial: Material = {
+    id: Date.now().toString(),
+    name: data.path,
+    type: 'media',
+  }
+  materialList.value.push(newMaterial)
+  emit('material-added', newMaterial)
+}
+
+const handleCameraConfirm = (cameraId: string) => {
+  // 从 ZEGO SDK 获取设备信息以显示名称
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  let cameraName = '摄像设备'
+
+  if (zg) {
+    zg.enumDevices()
+      .then((deviceInfo: any) => {
+        if (deviceInfo && deviceInfo.cameras) {
+          const camera = deviceInfo.cameras.find((c: any) => c.deviceID === cameraId)
+          if (camera) {
+            cameraName = camera.deviceName || `摄像头 ${cameraId}`
+          }
+        }
+      })
+      .catch(() => {
+        // 如果获取失败，使用默认名称
+      })
+  }
+
+  const newMaterial: Material = {
+    id: Date.now().toString(),
+    name: cameraName,
+    type: 'camera',
+  }
+  materialList.value.push(newMaterial)
+  emit('material-added', newMaterial)
+}
+
+const handleTextMaterialConfirm = (data: {
+  length: number
+  fontSize: number
+  textColor: string
+  bgColor: string
+  bgOpacity: number
+  content: string
+}) => {
+  const newMaterial: Material = {
+    id: Date.now().toString(),
+    name: data.content,
+    type: 'text',
+  }
+  materialList.value.push(newMaterial)
+  emit('material-added', newMaterial)
+}
+
+const handleDeleteMaterial = (id: string) => {
+  const index = materialList.value.findIndex(m => m.id === id)
+  if (index > -1) {
+    materialList.value.splice(index, 1)
+    emit('material-deleted', id)
+  }
+}
+</script>
+
+<style scoped lang="css">
+.left-sider {
+  background: #1a1f2e !important;
+  border-right: 1px solid #2a2f3e;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-section {
+  padding: 16px;
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 16px;
+}
+
+.material-btn {
+  height: auto;
+  padding: 16px 8px;
+  background: #252a3a;
+  border: none;
+  border-radius: 8px;
+}
+
+.material-btn:hover {
+  background: #2f3545;
+}
+
+.material-btn-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.material-icon {
+  font-size: 32px;
+  color: #8c8c8c;
+}
+
+.material-label {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+/* 素材列表区域 */
+.material-list-section {
+  margin-top: 16px;
+  border-top: 1px solid #2a2f3e;
+  padding-top: 16px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.material-menu {
+  background: transparent;
+  border: none;
+}
+
+.material-menu :deep(.ant-menu-item-group-title) {
+  color: #8c8c8c;
+  font-size: 12px;
+  padding: 8px 16px;
+}
+
+.material-menu-item {
+  margin: 4px 0;
+}
+
+.material-menu-item :deep(.ant-menu-item) {
+  color: #8c8c8c;
+  border-radius: 4px;
+  margin: 0 8px;
+}
+
+.material-menu-item :deep(.ant-menu-item:hover) {
+  background: #2f3545;
+  color: #fff;
+}
+
+.material-menu-item :deep(.ant-menu-item-selected) {
+  background: #1890ff;
+  color: #fff;
+}
+
+.material-item-label {
+  flex: 1;
+}
+
+.material-delete-btn {
+  color: #8c8c8c;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.material-menu-item:hover .material-delete-btn {
+  opacity: 1;
+}
+
+.material-delete-btn:hover {
+  color: #ff4d4f;
+}
+
+/* 空状态 */
+.material-empty {
+  padding: 40px 16px;
+  text-align: center;
+}
+
+.material-empty-state :deep(.ant-empty-description) {
+  color: #8c8c8c;
+}
+</style>

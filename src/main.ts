@@ -5,6 +5,10 @@ import 'ant-design-vue/dist/reset.css'
 import router from './router'
 import './style.css'
 import App from './App.vue'
+import { createZegoExpressEngine } from './utils/zego'
+
+// 初始化 ZEGO 引擎
+createZegoExpressEngine()
 
 const app = createApp(App)
 const pinia = createPinia()

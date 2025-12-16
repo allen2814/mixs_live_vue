@@ -1,5 +1,13 @@
 <template>
   <div class="live-stream-container">
+    <!-- 初始化 Loading -->
+    <div v-if="isInitializing" class="init-loading">
+      <div class="loading-content">
+        <a-spin size="large" />
+        <div class="loading-text">正在进入直播间...</div>
+      </div>
+    </div>
+
     <!-- 顶部栏 -->
     <a-layout-header class="live-header">
       <div class="header-content">
@@ -102,7 +110,7 @@
         <!-- 视频预览画布 -->
         <div class="video-preview">
           <div class="video-placeholder">
-            <span>视频预览区域</span>
+            <span>直播预览区域-点击右下角开始直播</span>
           </div>
         </div>
 
@@ -194,7 +202,6 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
 import {
   ReloadOutlined,
   ClockCircleOutlined,
@@ -211,7 +218,6 @@ import { useRouter } from 'vue-router'
 import { useZegoStore } from '@/stores/zego'
 import { useRoomStore } from '@/stores/room'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { createRoom, type CreateRoomResponse } from '@/api/room'
 import MaterialSidebar from '@/components/MaterialSidebar.vue'
 import type { Material } from '@/components/MaterialSidebar.vue'
 import RightSidebar from '../components/RightSidebar.vue'
@@ -220,7 +226,6 @@ import BeautyEffectModal from '../components/BeautyEffectModal.vue'
 import MaterialPreviewModal from '../components/MaterialPreviewModal.vue'
 
 const router = useRouter()
-const route = useRoute()
 const zegoStore = useZegoStore()
 const roomStore = useRoomStore()
 const userInfoStore = useUserInfoStore()
@@ -232,6 +237,7 @@ const beautyModalVisible = ref(false)
 const materialPreviewVisible = ref(false)
 const previewMaterial = ref<Material | null>(null)
 const selectedMaterial = ref<Material | null>(null)
+const isInitializing = ref(false) // 初始化直播间状态
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let localStream: any = null
 let backgroundModuleInitialized = false
@@ -642,7 +648,7 @@ const toggleStreaming = async () => {
           video: {
             quality: 4,
             width: 1280,
-            height: 600,
+            height: 580,
             frameRate: 15,
           },
           audio: true,
@@ -707,50 +713,75 @@ onMounted(async () => {
   // 恢复用户信息
   userInfoStore.restoreUserInfo()
 
-  // 从路由参数获取 roomId 和 id
-  const roomId = route.query.roomId as string
-  const id = route.query.id as string
+  // 从 store 中获取 roomId、userID 和 token
+  const roomId = roomStore.roomID
+  const userID = roomStore.userID
+  const token = roomStore.token
 
-  if (roomId && id) {
-    let token = roomStore.token || ''
-    let userID = roomStore.userID || ''
+  if (roomId && userID && token) {
+    isInitializing.value = true
 
-    // 调用 create 接口获取 token 和 user 信息
     try {
-      const response = (await createRoom(Number(id))) as unknown as CreateRoomResponse
-      if (response.code === 0) {
-        const { token: roomToken, user } = response.data
-        token = roomToken
+      // 等待 ZEGO 引擎初始化（最多重试 10 次，每次等待 500ms）
+      let retryCount = 0
+      const maxRetries = 10
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let zg = (window as any).zg
 
-        // 将返回的 user 存储到 userInfoStore（每次进入直播间都更新）
-        if (user) {
-          userID = user.userID
-          userInfoStore.setUserInfo({
-            id: user.userID,
-            username: user.userName,
-            token: userInfoStore.xToken, // 保持原有的登录 token
-          })
-        }
-      } else {
-        message.error(response.msg || '获取 Token 失败')
+      while (!zg && retryCount < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, 500))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        zg = (window as any).zg
+        retryCount++
       }
-    } catch (error) {
-      console.error('获取 Token 失败:', error)
-      message.error('获取 Token 失败，请重试')
-    }
 
-    // 设置 roomStore 信息
-    roomStore.setRoomInfo({
-      id: id || '',
-      roomID: roomId,
-      userID: userID,
-      token: token,
-    })
+      // 自动登录直播间
+      await autoLoginRoom(roomId, userID, token)
+    } catch (error) {
+      console.error('初始化失败:', error)
+      message.error('初始化失败，请重试')
+    } finally {
+      isInitializing.value = false
+    }
+  } else {
+    // 如果没有 store 数据，可能是直接访问的，跳转到列表页
+    message.warning('请从列表页进入直播间')
+    router.push('/')
   }
 
   updateTime()
   timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
 })
+
+// 自动登录直播间
+const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    console.warn('ZEGO 引擎未初始化，无法自动登录')
+    message.error('ZEGO 引擎未初始化，请刷新页面重试')
+    return
+  }
+
+  try {
+    // 登录直播间
+    const result = await zg.loginRoom(roomID, token, {
+      userID: userID,
+      userName: userID,
+    })
+
+    if (result) {
+      // 初始化房间状态监听
+      handleLoginSuccess()
+      message.success('已进入直播间')
+    } else {
+      message.error('自动登录失败')
+    }
+  } catch (error) {
+    console.error('自动登录失败:', error)
+    message.error('自动登录失败，请重试')
+  }
+}
 
 onUnmounted(() => {
   if (timeInterval) {
@@ -767,6 +798,33 @@ onUnmounted(() => {
   overflow: hidden;
   background: #0f1419;
   color: #fff;
+  position: relative;
+}
+
+/* 初始化 Loading */
+.init-loading {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  background: rgba(15, 20, 25, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.loading-text {
+  color: #fff;
+  font-size: 16px;
 }
 
 /* 顶部栏 */

@@ -152,10 +152,18 @@ import {
   EyeOutlined,
 } from '@ant-design/icons-vue'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { getRoomList, type RoomListItem, type RoomListResponse } from '@/api'
+import { useRoomStore } from '@/stores/room'
+import {
+  getRoomList,
+  createRoom,
+  type RoomListItem,
+  type RoomListResponse,
+  type CreateRoomResponse,
+} from '@/api'
 
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
+const roomStore = useRoomStore()
 
 const loading = ref(false)
 const roomList = ref<RoomListItem[]>([])
@@ -238,21 +246,49 @@ const getStatusColor = (status: number) => {
 }
 
 // 点击房间
-const handleRoomClick = (room: RoomListItem) => {
+const handleRoomClick = async (room: RoomListItem) => {
   // 如果直播已结束，不能点击
   if (room.roomStatus === 2) {
     return
   }
 
-  // 跳转到直播间，传递 roomId 和 ID
-  // token 和 userID 将在 LiveStream 页面中通过 create 接口获取
-  router.push({
-    path: '/live',
-    query: {
-      roomId: String(room.roomId),
-      id: String(room.ID),
-    },
-  })
+  // 显示 loading
+  const hide = message.loading('正在进入直播间...', 0)
+
+  try {
+    // 调用 create 接口获取 token 和 user 信息
+    const response = (await createRoom(room.ID)) as unknown as CreateRoomResponse
+    if (response.code === 0) {
+      const { token: roomToken, user } = response.data
+
+      // 将返回的 user 存储到 userInfoStore（每次进入直播间都更新）
+      if (user) {
+        userInfoStore.setUserInfo({
+          id: user.userID,
+          username: user.userName,
+          token: userInfoStore.xToken, // 保持原有的登录 token
+        })
+      }
+
+      // 设置 roomStore 信息
+      roomStore.setRoomInfo({
+        id: String(room.ID),
+        roomID: String(room.roomId),
+        userID: user?.userID || '',
+        token: roomToken,
+      })
+
+      // 跳转到直播间（不需要传递参数，直接从 store 读取）
+      router.push('/live')
+    } else {
+      message.error(response.msg || '获取 Token 失败')
+    }
+  } catch (error) {
+    console.error('获取 Token 失败:', error)
+    message.error('获取 Token 失败，请重试')
+  } finally {
+    hide()
+  }
 }
 
 // 分页变化

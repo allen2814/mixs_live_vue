@@ -4,6 +4,12 @@ import type { RouteRecordRaw } from 'vue-router'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
+    name: 'RoomList',
+    component: () => import('../views/RoomList.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/live',
     name: 'LiveStream',
     component: () => import('../views/LiveStream.vue'),
     meta: { requiresAuth: true },
@@ -37,7 +43,7 @@ router.beforeEach((to, _from, next) => {
   if (to.meta.requiresAuth && !xToken) {
     next('/login')
   } else if (to.path === '/login' && xToken) {
-    // 如果已登录，访问登录页时跳转到首页
+    // 如果已登录，访问登录页时跳转到列表页
     next('/')
   } else {
     next()

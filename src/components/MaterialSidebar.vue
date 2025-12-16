@@ -142,7 +142,7 @@ const roomStore = useRoomStore()
 
 const checkLogin = (): boolean => {
   if (!roomStore.token) {
-    message.warning('暂未登录')
+    message.warning('暂未获取到Token')
     return false
   }
   return true

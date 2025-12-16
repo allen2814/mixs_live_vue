@@ -30,8 +30,8 @@
 import { ref, h } from 'vue'
 import { message } from 'ant-design-vue'
 import { UserOutlined, LockOutlined } from '@ant-design/icons-vue'
-import { loginByPassword } from '../../api'
-import { useUserInfoStore } from '../../stores/userInfo'
+import { loginByPassword } from '@/api'
+import { useUserInfoStore } from '@/stores/userInfo'
 import type { Rule } from 'ant-design-vue/es/form'
 
 interface Emits {

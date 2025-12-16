@@ -36,8 +36,8 @@
 import { ref, h } from 'vue'
 import { message } from 'ant-design-vue'
 import { MobileOutlined, SafetyOutlined } from '@ant-design/icons-vue'
-import { loginBySms, sendSmsCode } from '../../api'
-import { useUserInfoStore } from '../../stores/userInfo'
+import { loginBySms, sendSmsCode } from '@/api'
+import { useUserInfoStore } from '@/stores/userInfo'
 import type { Rule } from 'ant-design-vue/es/form'
 
 interface Emits {

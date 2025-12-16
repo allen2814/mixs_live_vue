@@ -194,6 +194,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   ReloadOutlined,
   ClockCircleOutlined,
@@ -207,17 +208,18 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
-import { useZegoStore } from '../stores/zego'
-import { useRoomStore } from '../stores/room'
-import { useUserInfoStore } from '../stores/userInfo'
-import MaterialSidebar from '../components/MaterialSidebar.vue'
-import type { Material } from '../components/MaterialSidebar.vue'
+import { useZegoStore } from '@/stores/zego'
+import { useRoomStore } from '@/stores/room'
+import { useUserInfoStore } from '@/stores/userInfo'
+import MaterialSidebar from '@/components/MaterialSidebar.vue'
+import type { Material } from '@/components/MaterialSidebar.vue'
 import RightSidebar from '../components/RightSidebar.vue'
 import LoginModal from '../components/LoginModal.vue'
 import BeautyEffectModal from '../components/BeautyEffectModal.vue'
 import MaterialPreviewModal from '../components/MaterialPreviewModal.vue'
 
 const router = useRouter()
+const route = useRoute()
 const zegoStore = useZegoStore()
 const roomStore = useRoomStore()
 const userInfoStore = useUserInfoStore()
@@ -512,7 +514,7 @@ const showLoginModal = () => {
 
 const checkLogin = (): boolean => {
   if (!roomStore.token) {
-    message.warning('暂未登录')
+    message.warning('暂未获取到Token')
     return false
   }
   return true
@@ -703,6 +705,21 @@ const handleUserLogout = () => {
 onMounted(() => {
   // 恢复用户信息
   userInfoStore.restoreUserInfo()
+
+  // 从路由参数获取 roomId 和 anchorId
+  const roomId = route.query.roomId as string
+  const anchorId = route.query.anchorId as string
+
+  if (roomId && anchorId) {
+    // 设置 roomStore 信息
+    // 注意：token 暂时使用空字符串，可能需要后续从接口获取
+    roomStore.setRoomInfo({
+      roomID: roomId,
+      userID: anchorId,
+      token: roomStore.token || '',
+    })
+  }
+
   updateTime()
   timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
 })

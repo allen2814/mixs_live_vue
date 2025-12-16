@@ -21,9 +21,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useUserInfoStore } from '../stores/userInfo'
-import PasswordLogin from '../components/Login/PasswordLogin.vue'
-import SmsLogin from '../components/Login/SmsLogin.vue'
+import { useUserInfoStore } from '@/stores/userInfo'
+import PasswordLogin from '@/components/Login/PasswordLogin.vue'
+import SmsLogin from '@/components/Login/SmsLogin.vue'
 
 const router = useRouter()
 const userInfoStore = useUserInfoStore()

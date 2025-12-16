@@ -182,6 +182,9 @@ const isLoggedIn = computed(() => roomStore.isLoggedIn)
 const currentRoomID = computed(() => roomStore.roomID)
 const currentUserID = computed(() => roomStore.userID)
 
+// 从 props 中解构，以便在模板中使用
+const { isStreaming, volume, audioBars } = props
+
 // 格式化时间
 const formatTime = (timestamp: number): string => {
   const date = new Date(timestamp)
@@ -240,19 +243,6 @@ const handleSendMessage = async () => {
   }
 }
 
-// 监听登录状态，初始化消息监听
-watch(
-  () => roomStore.isLoggedIn,
-  isLoggedIn => {
-    if (isLoggedIn) {
-      initMessageListeners()
-    } else {
-      messageList.value = []
-    }
-  },
-  { immediate: true }
-)
-
 // 初始化消息监听
 const initMessageListeners = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -304,6 +294,19 @@ const initMessageListeners = () => {
     }
   })
 }
+
+// 监听登录状态，初始化消息监听
+watch(
+  () => roomStore.isLoggedIn,
+  isLoggedIn => {
+    if (isLoggedIn) {
+      initMessageListeners()
+    } else {
+      messageList.value = []
+    }
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped lang="css">

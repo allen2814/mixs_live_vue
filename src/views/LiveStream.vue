@@ -43,9 +43,12 @@
     <a-layout class="main-layout">
       <!-- 左侧边栏 -->
       <MaterialSidebar
+        :is-streaming="isStreaming"
         @material-added="handleMaterialAdded"
         @material-deleted="handleMaterialDeleted"
         @screen-share-start="handleScreenShare"
+        @material-preview="handleMaterialPreview"
+        @material-selected="handleMaterialSelected"
       />
 
       <!-- 中央区域 -->
@@ -68,7 +71,12 @@
             </a-button>
           </a-space>
           <a-space size="middle">
-            <a-button type="default" class="control-btn">
+            <a-button
+              type="default"
+              class="control-btn"
+              :disabled="isStreaming"
+              @click="handleBeautyModalClick"
+            >
               <div class="flex items-center gap-2">
                 <StarOutlined />
                 <span>美颜特效</span>
@@ -80,7 +88,7 @@
               class="control-btn stream-btn"
               @click="toggleStreaming"
             >
-              {{ isStreaming ? '停止直播' : '开始直播' }}
+              {{ isStreaming ? '结束直播' : '开始直播' }}
             </a-button>
           </a-space>
         </div>
@@ -129,22 +137,32 @@
       @login-success="handleLoginSuccess"
       @logout="handleLogout"
     />
+
+    <!-- 美颜特效弹窗 -->
+    <BeautyEffectModal v-model:open="beautyModalVisible" @change="handleBeautyEffectChange" />
+
+    <!-- 素材预览弹窗 -->
+    <MaterialPreviewModal v-model:open="materialPreviewVisible" :material="previewMaterial" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   ReloadOutlined,
   ClockCircleOutlined,
   PlusOutlined,
   StarOutlined,
 } from '@ant-design/icons-vue'
+import { message } from 'ant-design-vue'
 import { useZegoStore } from '../stores/zego'
 import { useRoomStore } from '../stores/room'
 import MaterialSidebar from '../components/MaterialSidebar.vue'
+import type { Material } from '../components/MaterialSidebar.vue'
 import RightSidebar from '../components/RightSidebar.vue'
 import LoginModal from '../components/LoginModal.vue'
+import BeautyEffectModal from '../components/BeautyEffectModal.vue'
+import MaterialPreviewModal from '../components/MaterialPreviewModal.vue'
 
 const zegoStore = useZegoStore()
 const roomStore = useRoomStore()
@@ -152,6 +170,14 @@ const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
 const loginModalVisible = ref(false)
+const beautyModalVisible = ref(false)
+const materialPreviewVisible = ref(false)
+const previewMaterial = ref<Material | null>(null)
+const selectedMaterial = ref<Material | null>(null)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let localStream: any = null
+let backgroundModuleInitialized = false
+let currentStreamID = ''
 
 const streamStats = ref({
   resolution: '',
@@ -167,11 +193,7 @@ const screenStream = ref<any>(null)
 const screenStreamID = ref<string>('')
 const isScreenSharing = ref(false)
 
-interface Material {
-  id: string
-  name: string
-  type: string
-}
+// Material 类型从 MaterialSidebar 导入，这里不再重复定义
 
 const materialList = ref<Material[]>([])
 
@@ -180,9 +202,145 @@ const handleMaterialAdded = (material: Material) => {
 }
 
 const handleMaterialDeleted = (id: string) => {
-  const index = materialList.value.findIndex(m => m.id === id)
+  const index = materialList.value.findIndex((m: Material) => m.id === id)
   if (index > -1) {
-    materialList.value.splice(index, 1)
+    const material = materialList.value[index]
+    if (material) {
+      // 清理 URL
+      if ('url' in material && 'file' in material && material.url && material.file) {
+        URL.revokeObjectURL(material.url)
+      }
+      materialList.value.splice(index, 1)
+      // 如果删除的是当前选中的素材，清除虚拟背景
+      if (selectedMaterial.value?.id === id) {
+        selectedMaterial.value = null
+        clearVirtualBackground()
+      }
+    }
+  }
+}
+
+const handleMaterialPreview = (material: Material) => {
+  previewMaterial.value = material
+  nextTick(() => {
+    materialPreviewVisible.value = true
+  })
+}
+
+const handleMaterialSelected = async (material: Material) => {
+  selectedMaterial.value = material
+
+  // 如果是图片素材，应用虚拟背景
+  if (material.type === 'image' && 'url' in material && material.url) {
+    await applyVirtualBackground(material)
+  } else {
+    // 如果不是图片，清除虚拟背景
+    clearVirtualBackground()
+  }
+}
+
+// 初始化背景模块
+const initBackgroundModule = async () => {
+  if (backgroundModuleInitialized) {
+    return
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  // 检查是否在移动设备上
+  if (
+    navigator.userAgent.match(/Mobi/i) ||
+    navigator.userAgent.match(/Android/i) ||
+    navigator.userAgent.match(/iPhone/i)
+  ) {
+    return
+  }
+
+  try {
+    // 初始化背景模块，需要提供资源路径
+    // 注意：这里需要根据实际项目结构调整资源路径
+    if (zg.initBackgroundModule) {
+      await zg.initBackgroundModule(0, './assets')
+      backgroundModuleInitialized = true
+    }
+  } catch {
+    // 静默处理错误
+  }
+}
+
+// 应用虚拟背景
+const applyVirtualBackground = async (material: Material) => {
+  if (!localStream) {
+    return
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 确保背景模块已初始化
+    await initBackgroundModule()
+
+    // 创建图片元素
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+
+    img.onload = async () => {
+      try {
+        // 设置虚拟背景选项
+        if (zg.setVirtualBackgroundOptions) {
+          zg.setVirtualBackgroundOptions(localStream, {
+            source: img,
+            objectFit: 'cover',
+          })
+
+          // 启用背景处理
+          if (zg.enableBackgroundProcess) {
+            await zg.enableBackgroundProcess(localStream, true, 0)
+          }
+        }
+      } catch {
+        // 静默处理错误
+      }
+    }
+
+    img.onerror = () => {
+      // 静默处理错误
+    }
+
+    // 设置图片源
+    img.src = ('url' in material && material.url) || ''
+  } catch {
+    // 静默处理错误
+  }
+}
+
+// 清除虚拟背景
+const clearVirtualBackground = async () => {
+  if (!localStream) {
+    return
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 禁用背景处理
+    if (zg.enableBackgroundProcess) {
+      await zg.enableBackgroundProcess(localStream, false, 0)
+    }
+  } catch {
+    // 静默处理错误
   }
 }
 
@@ -192,7 +350,6 @@ const handleScreenShare = async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zg = (window as any).zg
     if (!zg) {
-      console.error('ZEGO 引擎未初始化')
       return
     }
 
@@ -278,8 +435,8 @@ const handleScreenShare = async () => {
       }
       materialList.value.push(newMaterial)
     }
-  } catch (error) {
-    console.error('屏幕共享失败:', error)
+  } catch {
+    // 静默处理错误
   }
 }
 
@@ -298,19 +455,72 @@ const showLoginModal = () => {
   loginModalVisible.value = true
 }
 
+const checkLogin = (): boolean => {
+  if (!roomStore.token) {
+    message.warning('暂未登录')
+    return false
+  }
+  return true
+}
+
+const showBeautyModal = () => {
+  beautyModalVisible.value = true
+}
+
+const handleBeautyModalClick = () => {
+  if (!checkLogin()) {
+    return
+  }
+  if (isStreaming.value) {
+    message.warning('请结束直播后设置')
+    return
+  }
+  showBeautyModal()
+}
+
+// 处理美颜特效变化
+const handleBeautyEffectChange = async (
+  enabled: boolean,
+  config: {
+    smoothIntensity: number
+    whitenIntensity: number
+    rosyIntensity: number
+    sharpenIntensity: number
+  }
+) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  // 如果没有本地流，尝试获取当前推流的流
+  if (!localStream && isStreaming.value) {
+    return
+  }
+
+  try {
+    const beautyConfig = {
+      smoothIntensity: config.smoothIntensity,
+      whitenIntensity: config.whitenIntensity,
+      rosyIntensity: config.rosyIntensity,
+      sharpenIntensity: config.sharpenIntensity,
+    }
+
+    await zg.setEffectsBeauty(localStream, enabled, beautyConfig)
+  } catch {
+    // 静默处理错误
+  }
+}
+
 const handleLoginSuccess = () => {
-  console.log('登录成功')
   // 初始化房间状态监听
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (zg) {
     // 房间状态监听
-    zg.on('roomStateUpdate', (roomId: string, state: string) => {
-      console.log('房间状态更新:', roomId, state)
-      if (state === 'CONNECTED') {
-        console.log('房间连接成功')
-      } else if (state === 'DISCONNECTED') {
-        console.log('房间断开连接')
+    zg.on('roomStateUpdate', (_roomId: string, state: string) => {
+      if (state === 'DISCONNECTED') {
         roomStore.clearRoomInfo()
       }
     })
@@ -333,8 +543,32 @@ const handleLogout = () => {
 }
 
 const toggleStreaming = async () => {
+  if (!checkLogin()) {
+    return
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
   if (isStreaming.value) {
-    await zegoStore.stopStreaming()
+    // 停止推流
+    if (localStream && currentStreamID) {
+      try {
+        // 停止推流
+        zg.stopPublishingStream(currentStreamID)
+        // 清除虚拟背景
+        await clearVirtualBackground()
+        // 销毁流
+        zg.destroyStream(localStream)
+        localStream = null
+        currentStreamID = ''
+      } catch {
+        // 静默处理错误
+      }
+    }
     isStreaming.value = false
     streamStats.value = {
       resolution: '',
@@ -342,19 +576,62 @@ const toggleStreaming = async () => {
       bitrate: '0',
     }
   } else {
-    // 这里需要配置实际的 ZEGO 参数
-    // const config = {
-    //   appID: YOUR_APP_ID,
-    //   server: 'wss://wss-express-zego.im.zego.im/ws',
-    //   token: YOUR_TOKEN
-    // }
-    // await zegoStore.initZego(config)
-    // await zegoStore.startStreaming('stream_' + Date.now(), token)
-    isStreaming.value = true
-    streamStats.value = {
-      resolution: '1280x720',
-      frameRate: 30,
-      bitrate: '2500',
+    try {
+      // 创建本地流
+      localStream = await zg.createZegoStream({
+        videoBitrate: 1000,
+        camera: {
+          video: {
+            quality: 4,
+            width: 1280,
+            height: 720,
+            frameRate: 15,
+          },
+          audio: true,
+        },
+      })
+
+      // 在预览区域显示
+      const videoElement = document.querySelector('.video-preview') as HTMLElement
+      if (videoElement && localStream) {
+        videoElement.innerHTML = ''
+        const videoContainer = document.createElement('div')
+        videoContainer.id = 'localVideo'
+        videoContainer.style.width = '100%'
+        videoContainer.style.height = '100%'
+        videoElement.appendChild(videoContainer)
+
+        if (localStream.playVideo) {
+          localStream.playVideo(videoContainer, {
+            mirror: true,
+            objectFit: 'cover',
+          })
+        }
+      }
+
+      // 开始推流
+      currentStreamID = roomStore.roomID || 'stream_' + Date.now()
+      zg.startPublishingStream(currentStreamID, localStream, {
+        videoCodec: 'VP8',
+      })
+
+      // 如果已选中图片素材，应用虚拟背景
+      if (
+        selectedMaterial.value?.type === 'image' &&
+        'url' in selectedMaterial.value &&
+        selectedMaterial.value.url
+      ) {
+        await applyVirtualBackground(selectedMaterial.value)
+      }
+
+      isStreaming.value = true
+      streamStats.value = {
+        resolution: '1280x720',
+        frameRate: 30,
+        bitrate: '2500',
+      }
+    } catch {
+      // 静默处理错误
     }
   }
 }

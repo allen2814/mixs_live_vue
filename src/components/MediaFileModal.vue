@@ -13,7 +13,12 @@
           <span>本地媒体文件</span>
         </a-radio>
         <div v-if="mediaFileSource === 'local'" class="media-input-group">
-          <a-input v-model:value="localMediaPath" placeholder="请选择文件" class="media-input" />
+          <a-input
+            v-model:value="localMediaPath"
+            placeholder="请选择文件"
+            class="media-input"
+            :readonly="true"
+          />
           <a-button @click="handleBrowse" class="browse-btn">浏览</a-button>
         </div>
         <a-radio value="network" class="media-radio">
@@ -40,7 +45,10 @@ interface Props {
 
 interface Emits {
   (e: 'update:open', value: boolean): void
-  (e: 'confirm', data: { source: 'local' | 'network'; path: string }): void
+  (
+    e: 'confirm',
+    data: { source: 'local' | 'network'; path: string; file?: File; url?: string }
+  ): void
 }
 
 const props = defineProps<Props>()
@@ -50,6 +58,7 @@ const visible = ref(props.open)
 const mediaFileSource = ref<'local' | 'network'>('local')
 const localMediaPath = ref('')
 const networkMediaUrl = ref('')
+let selectedFile: File | undefined
 
 watch(
   () => props.open,
@@ -60,6 +69,7 @@ watch(
       mediaFileSource.value = 'local'
       localMediaPath.value = ''
       networkMediaUrl.value = ''
+      selectedFile = undefined
     }
   }
 )
@@ -76,6 +86,7 @@ const handleBrowse = () => {
     const target = e.target as HTMLInputElement
     const file = target.files?.[0]
     if (file) {
+      selectedFile = file
       localMediaPath.value = file.name
     }
   }
@@ -83,11 +94,22 @@ const handleBrowse = () => {
 }
 
 const handleConfirm = () => {
-  const path = mediaFileSource.value === 'local' ? localMediaPath.value : networkMediaUrl.value
-  if (path) {
+  if (mediaFileSource.value === 'local' && localMediaPath.value && selectedFile) {
+    const url = URL.createObjectURL(selectedFile)
     emit('confirm', {
-      source: mediaFileSource.value,
-      path,
+      source: 'local' as const,
+      path: localMediaPath.value,
+      file: selectedFile,
+      url: url,
+    })
+    visible.value = false
+    // 重置
+    selectedFile = undefined
+  } else if (mediaFileSource.value === 'network' && networkMediaUrl.value) {
+    emit('confirm', {
+      source: 'network' as const,
+      path: networkMediaUrl.value,
+      url: networkMediaUrl.value,
     })
     visible.value = false
   }

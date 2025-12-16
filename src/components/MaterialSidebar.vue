@@ -11,7 +11,13 @@
       <h3 class="section-title">直播设置</h3>
       <a-row :gutter="[12, 12]">
         <a-col v-for="item in materialButtons" :key="item.key" :span="12">
-          <a-button type="text" block class="material-btn" @click="handleMaterialClick(item.key)">
+          <a-button
+            type="text"
+            block
+            class="material-btn"
+            :disabled="item.key === 'settings' && isStreaming"
+            @click="handleMaterialClick(item.key)"
+          >
             <div class="material-btn-content">
               <component :is="item.icon" class="material-icon" />
               <span class="material-label">{{ item.label }}</span>
@@ -44,9 +50,13 @@
               v-for="material in materialList"
               :key="material.id"
               class="material-menu-item"
+              @click="handleMaterialSelect(material)"
             >
               <template #icon>
-                <EyeOutlined />
+                <EyeOutlined
+                  class="material-preview-icon"
+                  @click.stop="handlePreviewMaterial(material)"
+                />
               </template>
               <span class="material-item-label">{{ material.name }}</span>
               <template #extra>
@@ -85,7 +95,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, withDefaults } from 'vue'
+import { message } from 'ant-design-vue'
 import {
   CameraOutlined,
   DesktopOutlined,
@@ -96,24 +107,46 @@ import {
   EyeOutlined,
   DeleteOutlined,
 } from '@ant-design/icons-vue'
+import { useRoomStore } from '../stores/room'
 import MediaFileModal from './MediaFileModal.vue'
 import CameraModal from './CameraModal.vue'
 import TextMaterialModal from './TextMaterialModal.vue'
 import SettingsModal from './SettingsModal.vue'
 
-interface Material {
+export interface Material {
   id: string
   name: string
   type: string
+  url?: string
+  file?: File
+}
+
+interface Props {
+  isStreaming?: boolean
 }
 
 interface Emits {
   (e: 'material-added', material: Material): void
   (e: 'material-deleted', id: string): void
   (e: 'screen-share-start'): void
+  (e: 'material-preview', material: Material): void
+  (e: 'material-selected', material: Material): void
 }
 
+const props = withDefaults(defineProps<Props>(), {
+  isStreaming: false,
+})
 const emit = defineEmits<Emits>()
+
+const roomStore = useRoomStore()
+
+const checkLogin = (): boolean => {
+  if (!roomStore.token) {
+    message.warning('暂未登录')
+    return false
+  }
+  return true
+}
 
 const materialButtons = [
   { key: 'camera', label: '摄像设备', icon: CameraOutlined },
@@ -134,6 +167,15 @@ const textMaterialModalVisible = ref(false)
 const settingsModalVisible = ref(false)
 
 const handleMaterialClick = (key: string) => {
+  if (!checkLogin()) {
+    return
+  }
+
+  if (key === 'settings' && props.isStreaming) {
+    message.warning('请结束直播后设置')
+    return
+  }
+
   switch (key) {
     case 'media':
       mediaFileModalVisible.value = true
@@ -153,8 +195,6 @@ const handleMaterialClick = (key: string) => {
     case 'screen':
       handleScreenShare()
       break
-    default:
-      console.log('点击素材:', key)
   }
 }
 
@@ -166,10 +206,13 @@ const handleImageUpload = () => {
     const target = e.target as HTMLInputElement
     const file = target.files?.[0]
     if (file) {
+      const url = URL.createObjectURL(file)
       const newMaterial: Material = {
         id: Date.now().toString(),
         name: file.name,
         type: 'image',
+        url: url,
+        file: file,
       }
       materialList.value.push(newMaterial)
       emit('material-added', newMaterial)
@@ -182,11 +225,26 @@ const handleScreenShare = () => {
   emit('screen-share-start')
 }
 
-const handleMediaFileConfirm = (data: { source: 'local' | 'network'; path: string }) => {
+const handleMediaFileConfirm = (data: {
+  source: 'local' | 'network'
+  path: string
+  file?: File
+  url?: string
+}) => {
+  // 判断是视频还是音频
+  let materialType = 'media'
+  if (data.path.match(/\.(mp4|avi|mov|webm|flv)$/i)) {
+    materialType = 'video'
+  } else if (data.path.match(/\.(mp3|wav|aac|ogg)$/i)) {
+    materialType = 'audio'
+  }
+
   const newMaterial: Material = {
     id: Date.now().toString(),
-    name: data.path,
-    type: 'media',
+    name: data.path.split(/[/\\]/).pop() || data.path,
+    type: materialType,
+    url: data.url || data.path,
+    file: data.file,
   }
   materialList.value.push(newMaterial)
   emit('material-added', newMaterial)
@@ -242,9 +300,23 @@ const handleTextMaterialConfirm = (data: {
 const handleDeleteMaterial = (id: string) => {
   const index = materialList.value.findIndex(m => m.id === id)
   if (index > -1) {
+    const material = materialList.value[index]
+    // 清理 URL
+    if (material.url && material.file) {
+      URL.revokeObjectURL(material.url)
+    }
     materialList.value.splice(index, 1)
     emit('material-deleted', id)
   }
+}
+
+const handlePreviewMaterial = (material: Material) => {
+  emit('material-preview', material)
+}
+
+const handleMaterialSelect = (material: Material) => {
+  selectedMaterialKeys.value = [material.id]
+  emit('material-selected', material)
 }
 </script>
 
@@ -328,6 +400,12 @@ const handleDeleteMaterial = (id: string) => {
   margin: 0 8px;
 }
 
+.material-menu-item :deep(.ant-menu-item-icon) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .material-menu-item :deep(.ant-menu-item:hover) {
   background: #2f3545;
   color: #fff;
@@ -340,6 +418,18 @@ const handleDeleteMaterial = (id: string) => {
 
 .material-item-label {
   flex: 1;
+}
+
+.material-preview-icon {
+  color: #8c8c8c;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s;
+  display: inline-block;
+}
+
+.material-preview-icon:hover {
+  color: #1890ff;
 }
 
 .material-delete-btn {

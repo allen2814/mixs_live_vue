@@ -220,7 +220,7 @@ const getRoomModeText = (mode: number) => {
 // 获取状态文本
 const getStatusText = (status: number) => {
   const statusMap: Record<number, string> = {
-    0: '待开播',
+    0: '待开播 >',
     1: '直播中',
     2: '直播已结束',
   }
@@ -244,13 +244,13 @@ const handleRoomClick = (room: RoomListItem) => {
     return
   }
 
-  // 跳转到直播间，传递 roomId 和 anchorId
-  // token 将在 LiveStream 页面中处理
+  // 跳转到直播间，传递 roomId 和 ID
+  // token 和 userID 将在 LiveStream 页面中通过 create 接口获取
   router.push({
     path: '/live',
     query: {
       roomId: String(room.roomId),
-      anchorId: String(room.anchorId),
+      id: String(room.ID),
     },
   })
 }

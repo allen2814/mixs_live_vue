@@ -211,6 +211,7 @@ import { useRouter } from 'vue-router'
 import { useZegoStore } from '@/stores/zego'
 import { useRoomStore } from '@/stores/room'
 import { useUserInfoStore } from '@/stores/userInfo'
+import { createRoom, type CreateRoomResponse } from '@/api/room'
 import MaterialSidebar from '@/components/MaterialSidebar.vue'
 import type { Material } from '@/components/MaterialSidebar.vue'
 import RightSidebar from '../components/RightSidebar.vue'
@@ -641,7 +642,7 @@ const toggleStreaming = async () => {
           video: {
             quality: 4,
             width: 1280,
-            height: 720,
+            height: 600,
             frameRate: 15,
           },
           audio: true,
@@ -702,21 +703,48 @@ const handleUserLogout = () => {
   router.push('/login')
 }
 
-onMounted(() => {
+onMounted(async () => {
   // 恢复用户信息
   userInfoStore.restoreUserInfo()
 
-  // 从路由参数获取 roomId 和 anchorId
+  // 从路由参数获取 roomId 和 id
   const roomId = route.query.roomId as string
-  const anchorId = route.query.anchorId as string
+  const id = route.query.id as string
 
-  if (roomId && anchorId) {
+  if (roomId && id) {
+    let token = roomStore.token || ''
+    let userID = roomStore.userID || ''
+
+    // 调用 create 接口获取 token 和 user 信息
+    try {
+      const response = (await createRoom(Number(id))) as unknown as CreateRoomResponse
+      if (response.code === 0) {
+        const { token: roomToken, user } = response.data
+        token = roomToken
+
+        // 将返回的 user 存储到 userInfoStore（每次进入直播间都更新）
+        if (user) {
+          userID = user.userID
+          userInfoStore.setUserInfo({
+            id: user.userID,
+            username: user.userName,
+            token: userInfoStore.xToken, // 保持原有的登录 token
+          })
+        }
+      } else {
+        message.error(response.msg || '获取 Token 失败')
+      }
+    } catch (error) {
+      console.error('获取 Token 失败:', error)
+      message.error('获取 Token 失败，请重试')
+    }
+
     // 设置 roomStore 信息
-    // 注意：token 暂时使用空字符串，可能需要后续从接口获取
     roomStore.setRoomInfo({
+      id: id || '',
       roomID: roomId,
-      userID: anchorId,
-      token: roomStore.token || '',
+      userID: userID,
+      token: token,
     })
   }
 

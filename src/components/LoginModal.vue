@@ -8,6 +8,10 @@
   >
     <div class="login-modal-content">
       <a-form :model="formData" layout="vertical" class="login-form">
+        <a-form-item label="ID" name="id">
+          <a-input v-model:value="formData.id" placeholder="请输入 ID" />
+        </a-form-item>
+
         <a-form-item label="RoomID" name="roomID">
           <a-input v-model:value="formData.roomID" placeholder="请输入 RoomID" />
         </a-form-item>
@@ -60,6 +64,7 @@ const isLogging = ref(false)
 const isLoggedIn = computed(() => roomStore.isLoggedIn)
 
 const formData = ref({
+  id: '',
   roomID: roomStore.roomID || '0033',
   userID: roomStore.userID || '',
   token: roomStore.token || '',
@@ -85,6 +90,9 @@ watch(
     visible.value = newVal
     if (newVal) {
       // 从 store 读取已保存的值，如果没有则使用默认值
+      if (roomStore.id) {
+        formData.value.id = roomStore.id
+      }
       if (roomStore.roomID) {
         formData.value.roomID = roomStore.roomID
       }
@@ -145,6 +153,7 @@ const handleLogin = async () => {
     if (result) {
       // 存入 Pinia store
       roomStore.setRoomInfo({
+        id: formData.value.id,
         roomID: formData.value.roomID,
         userID: formData.value.userID,
         token: formData.value.token,

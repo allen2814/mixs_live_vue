@@ -32,7 +32,26 @@ export interface RoomListResponse {
   msg: string
 }
 
+// 创建直播间响应
+export interface CreateRoomResponse {
+  code: number
+  data: {
+    roomID: number
+    token: string
+    user: {
+      userID: string
+      userName: string
+    }
+  }
+  msg: string
+}
+
 // 获取直播间列表
 export const getRoomList = () => {
   return request.get<RoomListResponse>('/live/api/list')
+}
+
+// 创建直播间（获取 token）
+export const createRoom = (id: number) => {
+  return request.post<CreateRoomResponse>('/live/api/create', { id })
 }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 
 export interface RoomInfo {
+  id: string
   roomID: string
   userID: string
   token: string
@@ -9,6 +10,7 @@ export interface RoomInfo {
 
 export const useRoomStore = defineStore('room', {
   state: (): RoomInfo => ({
+    id: '',
     roomID: '',
     userID: '',
     token: '',
@@ -16,7 +18,10 @@ export const useRoomStore = defineStore('room', {
   }),
 
   actions: {
-    setRoomInfo(info: { roomID: string; userID: string; token: string }) {
+    setRoomInfo(info: { id?: string; roomID: string; userID: string; token: string }) {
+      if (info.id) {
+        this.id = info.id
+      }
       this.roomID = info.roomID
       this.userID = info.userID
       this.token = info.token
@@ -24,6 +29,7 @@ export const useRoomStore = defineStore('room', {
     },
 
     clearRoomInfo() {
+      this.id = ''
       this.roomID = ''
       this.userID = ''
       this.token = ''

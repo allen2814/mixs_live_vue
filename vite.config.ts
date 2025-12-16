@@ -12,6 +12,11 @@ export default defineConfig({
     },
   },
   server: {
+    host: '0.0.0.0', // 允许外部访问（支持 http 和 https）
+    allowedHosts: [
+      'rap3hi.easyipx.zuidie.net',
+      '.easyipx.zuidie.net', // 允许所有 easyipx.zuidie.net 的子域名
+    ],
     proxy: {
       '/api': {
         target: 'http://api.easyipx.zuidie.net',

@@ -10,7 +10,7 @@
     <div class="modal-content">
       <div class="camera-list">
         <a-select
-          v-if="!isLoading && cameraList.length > 0"
+          v-if="isShowList"
           v-model:value="selectedCamera"
           placeholder="请选择摄像设备"
           class="camera-select"
@@ -21,9 +21,7 @@
           </a-select-option>
         </a-select>
         <div v-if="isLoading" class="loading-tip">正在检测摄像头设备...</div>
-        <div v-if="!isLoading && cameraList.length === 0" class="empty-tip">
-          检测不到可用的摄像设备信息
-        </div>
+        <div v-if="!isShowList" class="empty-tip">检测不到可用的摄像设备信息</div>
       </div>
       <div class="modal-footer">
         <a-button @click="handleCancel">取消</a-button>
@@ -34,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
 
 interface Props {
@@ -71,13 +69,14 @@ const enumDevices = async () => {
     }
 
     const deviceInfo = await zg.enumDevices()
+    console.log('deviceInfo', deviceInfo)
 
     if (deviceInfo && deviceInfo.cameras && deviceInfo.cameras.length > 0) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      cameraList.value = deviceInfo.cameras.map((item: any, index: number) => {
+      cameraList.value = deviceInfo.cameras.map((item: any) => {
         return {
           id: item.deviceID || '',
-          name: item.deviceName || `camera${index}`,
+          name: item.deviceName || '',
         }
       })
     } else {
@@ -91,6 +90,10 @@ const enumDevices = async () => {
     isLoading.value = false
   }
 }
+
+const isShowList = computed(() => {
+  return !isLoading.value && cameraList.value[0]?.name
+})
 
 watch(
   () => props.open,

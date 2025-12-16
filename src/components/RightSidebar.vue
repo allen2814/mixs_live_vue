@@ -550,6 +550,7 @@ const initMessageListeners = () => {
 }
 
 .message-send-btn {
+  color: #fff;
   flex-shrink: 0;
 }
 

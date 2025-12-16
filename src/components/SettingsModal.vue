@@ -12,7 +12,7 @@
         <!-- 左侧导航 -->
         <a-layout-sider width="120" class="settings-sider">
           <a-menu
-            v-model:selectedKeys="selectedKeys"
+            v-model:selected-keys="selectedKeys"
             mode="vertical"
             class="settings-menu"
             @click="handleMenuClick"
@@ -39,28 +39,54 @@
             <h3 class="settings-panel-title">视频设置</h3>
             <div class="settings-form">
               <div class="settings-form-item">
-                <label class="settings-label">推流分辨率</label>
+                <label class="settings-label">采集分辨率</label>
                 <a-select
                   v-model:value="videoSettings.resolution"
                   class="settings-select"
                   style="width: 100%"
+                  @change="handleVideoSettingChange('resolution', $event)"
                 >
+                  <a-select-option value="480x640">480x640</a-select-option>
                   <a-select-option value="720x1280">720x1280</a-select-option>
                   <a-select-option value="1080x1920">1080x1920</a-select-option>
-                  <a-select-option value="480x640">480x640</a-select-option>
+                  <a-select-option value="1280x720">1280x720</a-select-option>
+                  <a-select-option value="1920x1080">1920x1080</a-select-option>
                 </a-select>
               </div>
               <div class="settings-form-item">
-                <label class="settings-label">推流帧率</label>
+                <label class="settings-label">视频帧率</label>
                 <a-select
                   v-model:value="videoSettings.frameRate"
                   class="settings-select"
                   style="width: 100%"
+                  @change="handleVideoSettingChange('frameRate', $event)"
                 >
-                  <a-select-option value="15">15</a-select-option>
-                  <a-select-option value="30">30</a-select-option>
-                  <a-select-option value="60">60</a-select-option>
+                  <a-select-option value="15">15 fps</a-select-option>
+                  <a-select-option value="20">20 fps</a-select-option>
+                  <a-select-option value="24">24 fps</a-select-option>
+                  <a-select-option value="30">30 fps</a-select-option>
+                  <a-select-option value="60">60 fps</a-select-option>
                 </a-select>
+              </div>
+              <div class="settings-form-item">
+                <label class="settings-label">视频码率 (kbps)</label>
+                <a-input-number
+                  v-model:value="videoSettings.bitrate"
+                  :min="300"
+                  :max="10000"
+                  :step="100"
+                  style="width: 100%"
+                  @change="handleVideoSettingChange('bitrate', $event)"
+                />
+              </div>
+              <div class="settings-form-item">
+                <div class="settings-switch-item">
+                  <label class="settings-label">镜像模式</label>
+                  <a-switch
+                    v-model:checked="videoSettings.mirror"
+                    @change="handleVideoSettingChange('mirror', $event)"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -71,20 +97,29 @@
             <div class="settings-form">
               <div class="settings-form-item">
                 <div class="settings-switch-item">
-                  <label class="settings-label">回音消除</label>
-                  <a-switch v-model:checked="audioSettings.echoCancellation" />
+                  <label class="settings-label">回音消除 (AEC)</label>
+                  <a-switch
+                    v-model:checked="audioSettings.echoCancellation"
+                    @change="handleAudioSettingChange('echoCancellation', $event)"
+                  />
                 </div>
               </div>
               <div class="settings-form-item">
                 <div class="settings-switch-item">
-                  <label class="settings-label">音量增益</label>
-                  <a-switch v-model:checked="audioSettings.volumeGain" />
+                  <label class="settings-label">噪音抑制 (ANS)</label>
+                  <a-switch
+                    v-model:checked="audioSettings.noiseSuppression"
+                    @change="handleAudioSettingChange('noiseSuppression', $event)"
+                  />
                 </div>
               </div>
               <div class="settings-form-item">
                 <div class="settings-switch-item">
-                  <label class="settings-label">噪音抑制</label>
-                  <a-switch v-model:checked="audioSettings.noiseSuppression" />
+                  <label class="settings-label">自动增益控制 (AGC)</label>
+                  <a-switch
+                    v-model:checked="audioSettings.autoGainControl"
+                    @change="handleAudioSettingChange('autoGainControl', $event)"
+                  />
                 </div>
               </div>
             </div>
@@ -115,14 +150,16 @@ const activeTab = ref<'video' | 'audio'>('video')
 const selectedKeys = ref<string[]>(['video'])
 
 const videoSettings = ref({
-  resolution: '720x1280',
-  frameRate: '15',
+  resolution: '720x1280', // 采集分辨率
+  frameRate: '15', // 视频帧率
+  bitrate: 1000, // 视频码率 (kbps)
+  mirror: true, // 镜像模式
 })
 
 const audioSettings = ref({
-  echoCancellation: true,
-  volumeGain: true,
-  noiseSuppression: true,
+  echoCancellation: true, // AEC - 回音消除
+  noiseSuppression: true, // ANS - 噪音抑制
+  autoGainControl: true, // AGC - 自动增益控制
 })
 
 watch(
@@ -132,6 +169,29 @@ watch(
     if (newVal) {
       activeTab.value = 'video'
       selectedKeys.value = ['video']
+      // 从 window 对象读取当前视频和音频设置状态（如果有）
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const localStream = (window as any).localStream
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const currentVideoSettings = (window as any).currentVideoSettings
+      if (currentVideoSettings) {
+        // 同步当前视频设置
+        videoSettings.value = {
+          resolution: currentVideoSettings.resolution || '720x1280',
+          frameRate: String(currentVideoSettings.frameRate || 15),
+          bitrate: currentVideoSettings.bitrate || 1000,
+          mirror: currentVideoSettings.mirror !== false, // 默认 true
+        }
+      }
+      if (localStream) {
+        // 如果流对象有方法可以读取当前状态，则同步
+        // 否则使用默认值（与创建流时的配置一致）
+        audioSettings.value = {
+          echoCancellation: true, // 默认开启 AEC
+          noiseSuppression: true, // 默认开启 ANS
+          autoGainControl: true, // 默认开启 AGC
+        }
+      }
     }
   }
 )
@@ -146,6 +206,131 @@ const handleMenuClick = (e: { key: string }) => {
 
 const handleCancel = () => {
   visible.value = false
+}
+
+// 处理视频设置变化
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const handleVideoSettingChange = (setting: string, value: any) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    console.warn('ZEGO 引擎未初始化')
+    return
+  }
+
+  try {
+    // 获取当前流
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const localStream = (window as any).localStream
+    if (!localStream) {
+      console.warn('未找到本地流，视频设置将在下次创建流时生效')
+      // 即使没有流，也保存设置到 window，供下次创建流时使用
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(window as any).currentVideoSettings = {
+        ...videoSettings.value,
+        [setting]: value,
+      }
+      return
+    }
+
+    // 根据设置类型应用视频配置
+    switch (setting) {
+      case 'mirror': {
+        // 镜像模式：需要重新设置 playVideo 的 mirror 选项
+        const videoContainer = document.getElementById('localVideo')
+        if (videoContainer && localStream.playVideo) {
+          // 获取当前的 objectFit 设置
+          const currentObjectFit = 'cover' // 默认值
+          localStream.playVideo(videoContainer, {
+            mirror: value,
+            objectFit: currentObjectFit,
+          })
+        }
+        // 保存设置到 window
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentVideoSettings = {
+          ...videoSettings.value,
+          mirror: value,
+        }
+        break
+      }
+      case 'resolution':
+      case 'frameRate':
+      case 'bitrate': {
+        // 分辨率、帧率、码率需要重新创建流才能生效
+        // 这里只保存设置，实际应用需要在 LiveStream 组件中重新创建流
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentVideoSettings = {
+          ...videoSettings.value,
+          [setting]: value,
+        }
+        console.warn('视频配置已更新，需要重新开始直播才能生效')
+        break
+      }
+    }
+  } catch (error) {
+    console.error(`设置视频${setting}失败:`, error)
+  }
+}
+
+// 处理音频设置变化
+const handleAudioSettingChange = (setting: string, checked: boolean) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    console.warn('ZEGO 引擎未初始化')
+    return
+  }
+
+  try {
+    // 获取当前流（从 window 对象获取，LiveStream 组件会设置）
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const localStream = (window as any).localStream
+    if (!localStream) {
+      console.warn('未找到本地流，无法应用音频设置')
+      return
+    }
+
+    // 根据设置类型应用音频处理
+    // 注意：ZEGO SDK 的音频3A处理通常在创建流时配置
+    // 如果需要在运行时修改，可能需要重新创建流
+    // 这里尝试使用流对象的方法（如果存在）
+    switch (setting) {
+      case 'echoCancellation':
+        // AEC - 回音消除
+        if (localStream.enableAEC) {
+          localStream.enableAEC(checked)
+        } else if (zg.enableAEC) {
+          // 如果流对象没有方法，尝试使用引擎的方法
+          zg.enableAEC(checked, localStream)
+        } else {
+          console.warn('AEC API 不可用，需要在创建流时配置')
+        }
+        break
+      case 'noiseSuppression':
+        // ANS - 噪音抑制
+        if (localStream.enableANS) {
+          localStream.enableANS(checked)
+        } else if (zg.enableANS) {
+          zg.enableANS(checked, localStream)
+        } else {
+          console.warn('ANS API 不可用，需要在创建流时配置')
+        }
+        break
+      case 'autoGainControl':
+        // AGC - 自动增益控制
+        if (localStream.enableAGC) {
+          localStream.enableAGC(checked)
+        } else if (zg.enableAGC) {
+          zg.enableAGC(checked, localStream)
+        } else {
+          console.warn('AGC API 不可用，需要在创建流时配置')
+        }
+        break
+    }
+  } catch (error) {
+    console.error(`设置音频${setting}失败:`, error)
+  }
 }
 </script>
 

@@ -5,24 +5,24 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'RoomList',
-    component: () => import('../views/RoomList.vue'),
+    component: () => import('@/views/RoomList.vue'),
     meta: { requiresAuth: true },
   },
   {
     path: '/live',
     name: 'LiveStream',
-    component: () => import('../views/LiveStream.vue'),
+    component: () => import('@/views/LiveStream.vue'),
     meta: { requiresAuth: true },
   },
   {
     path: '/login',
     name: 'Login',
-    component: () => import('../views/Login.vue'),
+    component: () => import('@/views/Login.vue'),
   },
   {
     path: '/404',
     name: 'NotFound',
-    component: () => import('../views/NotFound.vue'),
+    component: () => import('@/views/NotFound.vue'),
   },
   {
     path: '/:pathMatch(.*)*',

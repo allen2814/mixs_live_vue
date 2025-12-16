@@ -36,15 +36,25 @@
           <div class="preview-section">
             <h4 class="section-subtitle">当前直播推流音频</h4>
             <div class="audio-section">
-              <p class="audio-status">未检测到音频设备</p>
-              <a-button size="small" type="default" class="refresh-btn">刷新</a-button>
+              <div class="audio-header">
+                <p class="audio-status">{{ audioStatusText }}</p>
+                <a-switch
+                  v-model:checked="isSoundLevelMonitoring"
+                  size="large"
+                  @change="handleSoundLevelToggle"
+                >
+                  <template #checkedChildren>开启</template>
+                  <template #unCheckedChildren>关闭</template>
+                </a-switch>
+              </div>
               <!-- 音频电平表 -->
               <div class="audio-meter">
                 <div
-                  v-for="(bar, index) in audioBars"
+                  v-for="(level, index) in soundLevels"
                   :key="index"
-                  :class="['audio-bar', `audio-bar-${bar}`]"
-                  :style="{ height: `${(index + 1) * 12}%` }"
+                  class="audio-bar"
+                  :class="getBarClass(level)"
+                  :style="{ height: `${level}%` }"
                 ></div>
               </div>
             </div>
@@ -147,10 +157,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, computed } from 'vue'
+import { ref, watch, nextTick, computed, onUnmounted } from 'vue'
 import { ReloadOutlined, SoundOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { Empty } from 'ant-design-vue'
-import { useRoomStore } from '../stores/room'
+import { useRoomStore } from '@/stores/room'
 
 interface MessageItem {
   userName: string
@@ -162,7 +172,6 @@ interface MessageItem {
 interface Props {
   isStreaming: boolean
   volume: number
-  audioBars: string[]
 }
 
 interface Emits {
@@ -183,7 +192,13 @@ const currentRoomID = computed(() => roomStore.roomID)
 const currentUserID = computed(() => roomStore.userID)
 
 // 从 props 中解构，以便在模板中使用
-const { isStreaming, volume, audioBars } = props
+const { isStreaming, volume } = props
+
+// 声浪监听相关
+const isSoundLevelMonitoring = ref(false)
+const soundLevels = ref<number[]>(Array(20).fill(0)) // 20 条声浪条
+const audioStatusText = ref('未检测到音频设备')
+let soundLevelUpdateTimer: number | null = null
 
 // 格式化时间
 const formatTime = (timestamp: number): string => {
@@ -268,7 +283,6 @@ const initMessageListeners = () => {
   // 接收弹幕消息
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zg.on('IMRecvBarrageMessage', (_roomID: string, chatData: any[]) => {
-    console.log('收到弹幕消息:', chatData)
     for (let i = 0; i < chatData.length; i++) {
       const msg = chatData[i]
       const msgUserID = msg.fromUser?.userID || ''
@@ -295,6 +309,117 @@ const initMessageListeners = () => {
   })
 }
 
+// 获取声浪条的颜色类
+const getBarClass = (level: number): string => {
+  if (level === 0) {
+    return 'audio-bar-inactive'
+  }
+  // 前 40% 为绿色，中间 40% 为黄色，后 20% 为红色
+  const maxLevel = 100
+  const percentage = (level / maxLevel) * 100
+  if (percentage <= 40) {
+    return 'audio-bar-green'
+  } else if (percentage <= 80) {
+    return 'audio-bar-yellow'
+  } else {
+    return 'audio-bar-red'
+  }
+}
+
+// 开启/关闭声浪监听
+const handleSoundLevelToggle = (checked: boolean) => {
+  if (checked) {
+    startSoundLevelMonitoring()
+  } else {
+    stopSoundLevelMonitoring()
+  }
+}
+
+// 开始声浪监听
+const startSoundLevelMonitoring = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    audioStatusText.value = 'ZEGO 引擎未初始化'
+    return
+  }
+
+  try {
+    // 启动音频电平监听（如果 API 存在）
+    if (zg.startSoundLevelMonitor) {
+      zg.startSoundLevelMonitor(1000) // 每 1000ms 更新一次
+    }
+
+    // 监听音频电平更新
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    zg.on('onCapturedSoundLevelUpdate', (soundLevel: any) => {
+      // soundLevel 可能是一个数字或对象
+      let level = 0
+      if (typeof soundLevel === 'number') {
+        level = soundLevel
+      } else if (soundLevel?.soundLevel !== undefined) {
+        level = soundLevel.soundLevel
+      }
+
+      // 转换为 0-100 的范围
+      level = Math.min(100, Math.max(0, level || 0))
+
+      // 更新所有声浪条的高度
+      // 根据声音大小动态调整每个条的高度，形成波浪效果
+      const barCount = soundLevels.value.length
+      const activeBars = Math.floor((level / 100) * barCount)
+
+      for (let i = 0; i < barCount; i++) {
+        if (i < activeBars) {
+          // 激活的条：根据位置计算高度（中间高，两边低，形成波浪效果）
+          const position = i / barCount // 0 到 1
+          const centerDistance = Math.abs(position - 0.5) * 2 // 0 到 1，中心为 0
+          const baseHeight = (1 - centerDistance * 0.3) * 100 // 中心最高，两边稍低
+          // 根据声音大小和位置计算最终高度
+          const height = baseHeight * (1 - ((activeBars - i) / activeBars) * 0.5)
+          soundLevels.value[i] = Math.max(15, height) // 最小高度 15%
+        } else {
+          // 未激活的条
+          soundLevels.value[i] = 0
+        }
+      }
+
+      audioStatusText.value = `声浪监听中 (${Math.round(level)})`
+    })
+
+    audioStatusText.value = '声浪监听已开启'
+  } catch (error) {
+    console.error('启动声浪监听失败:', error)
+    audioStatusText.value = '启动声浪监听失败'
+  }
+}
+
+// 停止声浪监听
+const stopSoundLevelMonitoring = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 停止音频电平监听（如果 API 存在）
+    if (zg.stopSoundLevelMonitor) {
+      zg.stopSoundLevelMonitor()
+    }
+
+    // 移除监听
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    zg.off('onCapturedSoundLevelUpdate')
+
+    // 重置所有声浪条
+    soundLevels.value = Array(20).fill(0)
+    audioStatusText.value = '声浪监听已关闭'
+  } catch (error) {
+    console.error('停止声浪监听失败:', error)
+  }
+}
+
 // 监听登录状态，初始化消息监听
 watch(
   () => roomStore.isLoggedIn,
@@ -303,10 +428,26 @@ watch(
       initMessageListeners()
     } else {
       messageList.value = []
+      // 如果未登录，停止声浪监听
+      if (isSoundLevelMonitoring.value) {
+        stopSoundLevelMonitoring()
+        isSoundLevelMonitoring.value = false
+      }
     }
   },
   { immediate: true }
 )
+
+// 组件卸载时清理
+onUnmounted(() => {
+  if (isSoundLevelMonitoring.value) {
+    stopSoundLevelMonitoring()
+  }
+  if (soundLevelUpdateTimer) {
+    clearInterval(soundLevelUpdateTimer)
+    soundLevelUpdateTimer = null
+  }
+})
 </script>
 
 <style scoped lang="css">
@@ -407,16 +548,23 @@ watch(
   min-height: 4px;
 }
 
+.audio-bar-inactive {
+  background: #2a2f3e;
+}
+
 .audio-bar-green {
   background: #52c41a;
+  box-shadow: 0 0 4px rgba(82, 196, 26, 0.5);
 }
 
 .audio-bar-yellow {
   background: #faad14;
+  box-shadow: 0 0 4px rgba(250, 173, 20, 0.5);
 }
 
 .audio-bar-red {
   background: #ff4d4f;
+  box-shadow: 0 0 4px rgba(255, 77, 79, 0.5);
 }
 
 .speaker-section {

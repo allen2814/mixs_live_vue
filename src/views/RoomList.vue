@@ -95,7 +95,7 @@
                 </div>
               </div>
               <div class="room-info">
-                <div class="room-title">[ID:{{ room.roomId }}] {{ room.roomTitle }}</div>
+                <div class="room-title">[ID:{{ room.RoomID }}] {{ room.roomTitle }}</div>
                 <div class="room-meta">
                   <a-space size="middle">
                     <span class="meta-item">
@@ -260,7 +260,6 @@ const handleRoomClick = async (room: RoomListItem) => {
     const response = (await createRoom(room.ID)) as unknown as CreateRoomResponse
     if (response.code === 0) {
       const { token: roomToken, user } = response.data
-
       // 将返回的 user 存储到 userInfoStore（每次进入直播间都更新）
       if (user) {
         userInfoStore.setUserInfo({
@@ -273,7 +272,7 @@ const handleRoomClick = async (room: RoomListItem) => {
       // 设置 roomStore 信息
       roomStore.setRoomInfo({
         id: String(room.ID),
-        roomID: String(room.roomId),
+        roomID: String(room.RoomID),
         userID: user?.userID || '',
         token: roomToken,
       })

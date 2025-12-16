@@ -69,7 +69,6 @@ const enumDevices = async () => {
     }
 
     const deviceInfo = await zg.enumDevices()
-    console.log('deviceInfo', deviceInfo)
 
     if (deviceInfo && deviceInfo.cameras && deviceInfo.cameras.length > 0) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -43,7 +43,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
-import { useRoomStore } from '../stores/room'
+import { useRoomStore } from '@/stores/room'
 
 interface Props {
   open: boolean

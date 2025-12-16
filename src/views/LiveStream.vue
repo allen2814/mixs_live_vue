@@ -152,7 +152,6 @@
       <RightSidebar
         :is-streaming="isStreaming"
         :volume="volume"
-        :audio-bars="audioBars"
         @update:volume="(val: number) => (volume = val)"
       />
     </a-layout>
@@ -197,11 +196,15 @@
 
     <!-- 素材预览弹窗 -->
     <MaterialPreviewModal v-model:open="materialPreviewVisible" :material="previewMaterial" />
+
+    <!-- 设置弹窗 -->
+    <SettingsModal v-model:open="settingsModalVisible" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import {
   ReloadOutlined,
   ClockCircleOutlined,
@@ -213,17 +216,18 @@ import {
   MailOutlined,
   LogoutOutlined,
 } from '@ant-design/icons-vue'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 import { useZegoStore } from '@/stores/zego'
 import { useRoomStore } from '@/stores/room'
 import { useUserInfoStore } from '@/stores/userInfo'
 import MaterialSidebar from '@/components/MaterialSidebar.vue'
 import type { Material } from '@/components/MaterialSidebar.vue'
-import RightSidebar from '../components/RightSidebar.vue'
-import LoginModal from '../components/LoginModal.vue'
-import BeautyEffectModal from '../components/BeautyEffectModal.vue'
-import MaterialPreviewModal from '../components/MaterialPreviewModal.vue'
+import RightSidebar from '@/components/RightSidebar.vue'
+import LoginModal from '@/components/LoginModal.vue'
+import BeautyEffectModal from '@/components/BeautyEffectModal.vue'
+import MaterialPreviewModal from '@/components/MaterialPreviewModal.vue'
+import SettingsModal from '@/components/SettingsModal.vue'
 
 const router = useRouter()
 const zegoStore = useZegoStore()
@@ -232,9 +236,28 @@ const userInfoStore = useUserInfoStore()
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
+
+// 监听音量变化，控制播放音量
+watch(volume, (newVolume: number) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 设置播放音量（0-100 转换为 0-100）
+    if (zg.setPlayVolume) {
+      zg.setPlayVolume(newVolume)
+    }
+  } catch {
+    // 静默处理错误
+  }
+})
 const loginModalVisible = ref(false)
 const beautyModalVisible = ref(false)
 const materialPreviewVisible = ref(false)
+const settingsModalVisible = ref(false)
 const previewMaterial = ref<Material | null>(null)
 const selectedMaterial = ref<Material | null>(null)
 const isInitializing = ref(false) // 初始化直播间状态
@@ -248,8 +271,6 @@ const streamStats = ref({
   frameRate: 0,
   bitrate: '0',
 })
-
-const audioBars = ref(['green', 'green', 'yellow', 'yellow', 'red', 'red', 'red'])
 
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -428,7 +449,7 @@ const handleScreenShare = async () => {
       // 清理预览区域
       const videoElement = document.querySelector('.video-preview') as HTMLElement
       if (videoElement) {
-        videoElement.innerHTML = '<div class="video-placeholder"><span>视频预览区域</span></div>'
+        videoElement.innerHTML = '<div class="video-placeholder"><span>直播预览区域</span></div>'
       }
       isScreenSharing.value = false
     } else {
@@ -623,8 +644,17 @@ const toggleStreaming = async () => {
       try {
         // 停止推流
         zg.stopPublishingStream(currentStreamID)
-        // 清除虚拟背景
-        await clearVirtualBackground()
+        // 清除虚拟背景（如果存在）
+        try {
+          await clearVirtualBackground()
+        } catch (error: unknown) {
+          // 如果清除虚拟背景失败（可能是未安装高级模块），忽略错误
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const err = error as any
+          if (err?.msg?.includes('advanced module')) {
+            // 忽略"should install advanced module"错误
+          }
+        }
         // 销毁流
         zg.destroyStream(localStream)
         localStream = null
@@ -633,6 +663,14 @@ const toggleStreaming = async () => {
         // 静默处理错误
       }
     }
+
+    // 恢复预览区域占位符
+    const videoElement = document.querySelector('.video-preview') as HTMLElement
+    if (videoElement) {
+      videoElement.innerHTML =
+        '<div class="video-placeholder"><span>直播预览区域-点击右下角开始直播</span></div>'
+    }
+
     isStreaming.value = false
     streamStats.value = {
       resolution: '',
@@ -641,19 +679,49 @@ const toggleStreaming = async () => {
     }
   } else {
     try {
+      // 从 window 对象读取视频设置，如果没有则使用默认值
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const currentVideoSettings = (window as any).currentVideoSettings || {
+        resolution: '720x1280',
+        frameRate: '15',
+        bitrate: 1000,
+        mirror: true,
+      }
+
+      // 解析分辨率
+      const [width, height] = currentVideoSettings.resolution.split('x').map(Number)
+      const frameRate = Number(currentVideoSettings.frameRate) || 15
+      const bitrate = currentVideoSettings.bitrate || 1000
+      const mirror = currentVideoSettings.mirror !== false // 默认 true
+
       // 创建本地流
       localStream = await zg.createZegoStream({
-        videoBitrate: 1000,
+        videoBitrate: bitrate,
         camera: {
           video: {
-            quality: 4,
-            width: 1280,
-            height: 580,
-            frameRate: 15,
+            width: width,
+            height: height,
+            frameRate: frameRate,
+            quality: 4, // 保持质量设置
           },
-          audio: true,
+          audio: {
+            AEC: true, // 回音消除
+            ANS: true, // 噪音抑制
+            AGC: true, // 自动增益控制
+          },
         },
       })
+
+      // 将 localStream 和视频设置存储到 window 对象，供 SettingsModal 使用
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(window as any).localStream = localStream
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(window as any).currentVideoSettings = {
+        resolution: currentVideoSettings.resolution,
+        frameRate: String(frameRate),
+        bitrate: bitrate,
+        mirror: mirror,
+      }
 
       // 在预览区域显示
       const videoElement = document.querySelector('.video-preview') as HTMLElement
@@ -667,17 +735,14 @@ const toggleStreaming = async () => {
 
         if (localStream.playVideo) {
           localStream.playVideo(videoContainer, {
-            mirror: true,
-            objectFit: 'cover',
+            mirror: mirror,
+            objectFit: 'contain',
           })
         }
       }
 
       // 开始推流
       currentStreamID = roomStore.roomID || 'stream_' + Date.now()
-      zg.startPublishingStream(currentStreamID, localStream, {
-        videoCodec: 'VP8',
-      })
 
       // 如果已选中图片素材，应用虚拟背景
       if (
@@ -686,6 +751,34 @@ const toggleStreaming = async () => {
         selectedMaterial.value.url
       ) {
         await applyVirtualBackground(selectedMaterial.value)
+      }
+
+      // 开始直播后调用 /live/api/stream 接口并发送广播消息
+      try {
+        const { getStream } = await import('@/api/room')
+        // 使用 roomStore 中的 roomID（即 room.roomId），这是直播列表返回的 RoomID
+        const roomIdForAPI = roomStore.roomID
+        if (roomIdForAPI) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const streamResponse = (await getStream(roomIdForAPI)) as any
+          if (streamResponse.code === 0 && streamResponse.data) {
+            const { message: broadcastMessage } = streamResponse.data
+
+            // 使用 sendBroadcastMessage 发送房间广播消息
+            if (broadcastMessage && broadcastMessage.length > 0) {
+              try {
+                await zg.sendBroadcastMessage(roomIdForAPI, broadcastMessage)
+                zg.startPublishingStream(streamResponse.data.streamID, localStream, {
+                  videoCodec: 'VP8',
+                })
+              } catch {
+                // 静默处理错误
+              }
+            }
+          }
+        }
+      } catch {
+        // 静默处理错误，不阻塞直播流程
       }
 
       isStreaming.value = true
@@ -708,6 +801,64 @@ const handleUserLogout = () => {
   message.success('已退出登录')
   router.push('/login')
 }
+
+// 路由离开守卫：显示确认弹窗
+onBeforeRouteLeave((_to, _from, next) => {
+  // 如果已经登录直播间，显示确认弹窗
+  if (roomStore.isLoggedIn) {
+    Modal.confirm({
+      title: '确认离开',
+      content: '离开直播间将断开连接，确定要离开吗？',
+      okText: '确定',
+      cancelText: '取消',
+      async onOk() {
+        // 先退出 ZEGO 房间
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const zg = (window as any).zg
+        const roomID = roomStore.roomID
+
+        if (zg && roomID) {
+          try {
+            // 停止推流
+            if (localStream && currentStreamID) {
+              zg.stopPublishingStream(currentStreamID)
+              zg.destroyStream(localStream)
+              localStream = null
+              currentStreamID = ''
+            }
+
+            // 停止屏幕共享
+            if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
+              zg.stopPublishingStream(screenStreamID.value)
+              zg.destroyStream(screenStream.value)
+              screenStream.value = null
+              screenStreamID.value = ''
+              isScreenSharing.value = false
+            }
+
+            // 退出直播间
+            try {
+              await zg.logoutRoom(roomID)
+            } catch {
+              // 1002002 表示未登录，这是正常的，可以忽略
+            }
+          } catch {
+            // 静默处理错误
+          }
+        }
+
+        // 清理 roomStore 数据
+        roomStore.clearRoomInfo()
+        next()
+      },
+      onCancel() {
+        next(false) // 取消导航
+      },
+    })
+  } else {
+    next() // 如果没有登录，直接允许离开
+  }
+})
 
 onMounted(async () => {
   // 恢复用户信息
@@ -737,8 +888,7 @@ onMounted(async () => {
 
       // 自动登录直播间
       await autoLoginRoom(roomId, userID, token)
-    } catch (error) {
-      console.error('初始化失败:', error)
+    } catch {
       message.error('初始化失败，请重试')
     } finally {
       isInitializing.value = false
@@ -755,19 +905,38 @@ onMounted(async () => {
 
 // 自动登录直播间
 const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
+  // 如果传入的 roomID 为空，尝试从 roomStore 获取
+  const actualRoomID = roomID || roomStore.roomID
+  const actualUserID = userID || roomStore.userID
+  const actualToken = token || roomStore.token
+
+  if (!actualRoomID || !actualUserID || !actualToken) {
+    message.error('缺少必要参数，无法登录直播间')
+    return
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (!zg) {
-    console.warn('ZEGO 引擎未初始化，无法自动登录')
     message.error('ZEGO 引擎未初始化，请刷新页面重试')
     return
   }
 
   try {
+    // 先尝试退出可能存在的旧连接
+    try {
+      await zg.logoutRoom(actualRoomID)
+    } catch {
+      // 1002002 表示未登录，这是正常的，可以忽略
+    }
+
+    // 等待一小段时间，确保旧连接完全断开
+    await new Promise(resolve => setTimeout(resolve, 500))
+
     // 登录直播间
-    const result = await zg.loginRoom(roomID, token, {
-      userID: userID,
-      userName: userID,
+    const result = await zg.loginRoom(actualRoomID, actualToken, {
+      userID: actualUserID,
+      userName: actualUserID,
     })
 
     if (result) {
@@ -777,8 +946,7 @@ const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
     } else {
       message.error('自动登录失败')
     }
-  } catch (error) {
-    console.error('自动登录失败:', error)
+  } catch {
     message.error('自动登录失败，请重试')
   }
 }
@@ -787,7 +955,49 @@ onUnmounted(() => {
   if (timeInterval) {
     clearInterval(timeInterval)
   }
+
+  // 清理 ZEGO 相关资源
   zegoStore.destroy()
+
+  // 清理本地流
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (zg && localStream) {
+    try {
+      if (currentStreamID) {
+        zg.stopPublishingStream(currentStreamID)
+      }
+      zg.destroyStream(localStream)
+      localStream = null
+      currentStreamID = ''
+    } catch {
+      // 静默处理错误
+    }
+  }
+
+  // 清理屏幕共享
+  if (isScreenSharing.value && screenStream.value) {
+    try {
+      if (zg && screenStreamID.value) {
+        zg.stopPublishingStream(screenStreamID.value)
+        zg.destroyStream(screenStream.value)
+        screenStream.value = null
+        screenStreamID.value = ''
+        isScreenSharing.value = false
+      }
+    } catch {
+      // 静默处理错误
+    }
+  }
+
+  // 退出直播间
+  if (zg && roomStore.roomID) {
+    try {
+      zg.logoutRoom(roomStore.roomID)
+    } catch {
+      // 静默处理错误
+    }
+  }
 })
 </script>
 

@@ -107,7 +107,7 @@ import {
   EyeOutlined,
   DeleteOutlined,
 } from '@ant-design/icons-vue'
-import { useRoomStore } from '../stores/room'
+import { useRoomStore } from '@/stores/room'
 import MediaFileModal from './MediaFileModal.vue'
 import CameraModal from './CameraModal.vue'
 import TextMaterialModal from './TextMaterialModal.vue'

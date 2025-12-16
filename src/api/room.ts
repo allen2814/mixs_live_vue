@@ -1,4 +1,4 @@
-import request from '../utils/request'
+import request from '@/utils/request'
 
 // 直播间列表项
 export interface RoomListItem {
@@ -9,7 +9,7 @@ export interface RoomListItem {
   updated_by: number
   courseId: number
   anchorId: number
-  roomId: number
+  RoomID: number
   roomSessionId: number
   roomRid: string
   roomTitle: string
@@ -54,4 +54,19 @@ export const getRoomList = () => {
 // 创建直播间（获取 token）
 export const createRoom = (id: number) => {
   return request.post<CreateRoomResponse>('/live/api/create', { id })
+}
+
+// 获取流信息响应
+export interface StreamResponse {
+  code: number
+  data: {
+    streamID: string
+    message: string
+  }
+  msg: string
+}
+
+// 获取流信息
+export const getStream = (room_id: string | number) => {
+  return request.post<StreamResponse>('/live/api/stream', { room_id })
 }

@@ -36,6 +36,52 @@
         <div class="header-info">
           <a-button type="default" size="small" @click="showLoginModal"> 测试前置条件 </a-button>
         </div>
+
+        <!-- 用户信息下拉菜单 -->
+        <div class="user-dropdown-wrapper">
+          <a-dropdown :trigger="['click']" placement="bottomRight">
+            <div class="user-info-trigger">
+              <a-avatar :size="32" class="user-avatar">
+                <template #icon>
+                  <UserOutlined />
+                </template>
+              </a-avatar>
+              <span class="username-text">{{ userInfoStore.userInfo?.username || '班主任' }}</span>
+              <DownOutlined class="dropdown-icon" />
+            </div>
+            <template #overlay>
+              <a-menu class="user-dropdown-menu">
+                <div class="user-info-item">
+                  <div class="user-info-content">
+                    <a-avatar :size="48" class="user-avatar-large">
+                      <template #icon>
+                        <UserOutlined />
+                      </template>
+                    </a-avatar>
+                    <div class="user-details">
+                      <div class="user-name">
+                        {{ userInfoStore.userInfo?.username || '班主任' }}
+                      </div>
+                      <div class="user-meta">
+                        <span v-if="userInfoStore.userInfo?.phone">
+                          <MobileOutlined /> {{ userInfoStore.userInfo.phone }}
+                        </span>
+                        <span v-if="userInfoStore.userInfo?.email">
+                          <MailOutlined /> {{ userInfoStore.userInfo.email }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <a-menu-divider />
+                <a-menu-item class="logout-item" @click="handleUserLogout">
+                  <LogoutOutlined class="logout-icon" />
+                  <span class="logout-text">退出登录</span>
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
+        </div>
       </div>
     </a-layout-header>
 
@@ -153,10 +199,17 @@ import {
   ClockCircleOutlined,
   PlusOutlined,
   StarOutlined,
+  UserOutlined,
+  DownOutlined,
+  MobileOutlined,
+  MailOutlined,
+  LogoutOutlined,
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
+import { useRouter } from 'vue-router'
 import { useZegoStore } from '../stores/zego'
 import { useRoomStore } from '../stores/room'
+import { useUserInfoStore } from '../stores/userInfo'
 import MaterialSidebar from '../components/MaterialSidebar.vue'
 import type { Material } from '../components/MaterialSidebar.vue'
 import RightSidebar from '../components/RightSidebar.vue'
@@ -164,8 +217,10 @@ import LoginModal from '../components/LoginModal.vue'
 import BeautyEffectModal from '../components/BeautyEffectModal.vue'
 import MaterialPreviewModal from '../components/MaterialPreviewModal.vue'
 
+const router = useRouter()
 const zegoStore = useZegoStore()
 const roomStore = useRoomStore()
+const userInfoStore = useUserInfoStore()
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
@@ -638,7 +693,16 @@ const toggleStreaming = async () => {
 
 let timeInterval: number | null = null
 
+// 退出登录
+const handleUserLogout = () => {
+  userInfoStore.clearUserInfo()
+  message.success('已退出登录')
+  router.push('/login')
+}
+
 onMounted(() => {
+  // 恢复用户信息
+  userInfoStore.restoreUserInfo()
   updateTime()
   timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
 })
@@ -672,9 +736,11 @@ onUnmounted(() => {
 .header-content {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 24px;
   padding: 0 16px;
   height: 100%;
+  width: 100%;
 }
 
 .logo-section {
@@ -740,6 +806,134 @@ onUnmounted(() => {
 .header-settings-btn:hover {
   color: #1890ff;
   background: rgba(24, 144, 255, 0.1);
+}
+
+/* 用户下拉菜单 */
+.user-dropdown-wrapper {
+  margin-left: auto;
+}
+
+.user-info-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 4px 12px;
+  border-radius: 6px;
+  transition: all 0.3s;
+}
+
+.user-info-trigger:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.user-avatar {
+  background: #1890ff;
+  flex-shrink: 0;
+}
+
+.username-text {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dropdown-icon {
+  color: #8c8c8c;
+  font-size: 12px;
+  transition: transform 0.3s;
+}
+
+.user-info-trigger:hover .dropdown-icon {
+  color: #fff;
+}
+
+.user-dropdown-menu {
+  min-width: 280px;
+  background: #1a1f2e;
+  border: 1px solid #2a2f3e;
+  border-radius: 8px;
+  padding: 8px 0;
+}
+
+.user-dropdown-menu :deep(.ant-menu-item) {
+  margin: 0;
+  padding: 0;
+  height: auto;
+  line-height: normal;
+}
+
+.user-info-item {
+  padding: 16px;
+  cursor: default;
+  user-select: none;
+  pointer-events: none;
+}
+
+.user-info-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-avatar-large {
+  background: #1890ff;
+  flex-shrink: 0;
+}
+
+.user-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-name {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.user-meta span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.logout-item {
+  padding: 12px 16px !important;
+  color: #ff4d4f !important;
+  cursor: pointer;
+}
+
+.logout-item:hover {
+  background: rgba(255, 77, 79, 0.1) !important;
+}
+
+.logout-icon {
+  color: #ff4d4f;
+}
+
+.logout-text {
+  color: #ff4d4f;
+  font-weight: 500;
+  margin-left: 8px;
+}
+
+.user-dropdown-menu :deep(.ant-menu-item-divider) {
+  margin: 8px 0;
+  background: #2a2f3e;
 }
 
 /* 主布局 */

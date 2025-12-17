@@ -476,7 +476,9 @@ const handleScreenShare = async () => {
       // 开始推流
       screenStreamID.value = 'screen_' + Date.now()
       zg.startPublishingStream(screenStreamID.value, screenStream.value, {
-        videoCodec: 'VP8',
+        videoCodec: 'H264',
+        publishVideo: true,
+        publishAudio: true,
       })
 
       // 在预览区域显示屏幕流
@@ -778,7 +780,7 @@ const toggleStreaming = async () => {
               message: broadcastMessage,
               sessionID,
               streamID,
-              url,
+              // url,
             } = streamResponse.data || {}
 
             // 使用 sendBroadcastMessage 发送房间广播消息
@@ -788,10 +790,12 @@ const toggleStreaming = async () => {
                 // 保存实际的推流 streamID
                 currentStreamID = streamID
                 zg.startPublishingStream(currentStreamID, localStream, {
-                  videoCodec: 'VP8',
+                  videoCodec: 'H264',
                   extraInfo: String(sessionID),
+                  publishVideo: true,
+                  publishAudio: true,
                 })
-                zg.addPublishCdnUrl(currentStreamID, url)
+                // zg.addPublishCdnUrl(currentStreamID, url)
               } catch {
                 // 静默处理错误
                 message.error(streamResponse.msg || '推流失败')
@@ -801,8 +805,19 @@ const toggleStreaming = async () => {
         }
       } catch {
         // 静默处理错误，不阻塞直播流程
-        // 如果接口调用失败，使用备用 streamID
-        currentStreamID = roomStore.roomID || 'stream_' + Date.now()
+        // 如果接口调用失败，使用备用 streamID 并尝试推流
+        try {
+          currentStreamID = roomStore.roomID || 'stream_' + Date.now()
+          if (localStream) {
+            zg.startPublishingStream(currentStreamID, localStream, {
+              videoCodec: 'H264',
+              publishVideo: true,
+              publishAudio: true,
+            })
+          }
+        } catch (error) {
+          console.error('备用推流失败:', error)
+        }
       }
 
       isStreaming.value = true

@@ -238,9 +238,9 @@ const getStatusText = (status: number) => {
 // 获取状态颜色
 const getStatusColor = (status: number) => {
   const colorMap: Record<number, string> = {
-    0: 'blue',
-    1: 'green',
-    2: 'default',
+    0: 'green',
+    1: 'blue',
+    2: '#919396',
   }
   return colorMap[status] || 'default'
 }

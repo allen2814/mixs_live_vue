@@ -774,7 +774,12 @@ const toggleStreaming = async () => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const streamResponse = (await getStream(roomIdForAPI)) as any
           if (streamResponse.code === 0 && streamResponse.data) {
-            const { message: broadcastMessage, sessionID, streamID } = streamResponse.data || {}
+            const {
+              message: broadcastMessage,
+              sessionID,
+              streamID,
+              url,
+            } = streamResponse.data || {}
 
             // 使用 sendBroadcastMessage 发送房间广播消息
             if (broadcastMessage && sessionID && streamID) {
@@ -786,8 +791,10 @@ const toggleStreaming = async () => {
                   videoCodec: 'VP8',
                   extraInfo: String(sessionID),
                 })
+                zg.addPublishCdnUrl(currentStreamID, url)
               } catch {
                 // 静默处理错误
+                message.error(streamResponse.msg || '推流失败')
               }
             }
           }

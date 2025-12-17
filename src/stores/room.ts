@@ -5,6 +5,7 @@ export interface RoomInfo {
   roomID: string
   userID: string
   token: string
+  userName: string
   isLoggedIn: boolean
 }
 
@@ -14,17 +15,25 @@ export const useRoomStore = defineStore('room', {
     roomID: '',
     userID: '',
     token: '',
+    userName: '',
     isLoggedIn: false,
   }),
 
   actions: {
-    setRoomInfo(info: { id?: string; roomID: string; userID: string; token: string }) {
+    setRoomInfo(info: {
+      id?: string
+      roomID: string
+      userID: string
+      token: string
+      userName: string
+    }) {
       if (info.id) {
         this.id = info.id
       }
       this.roomID = info.roomID
       this.userID = info.userID
       this.token = info.token
+      this.userName = info.userName
       this.isLoggedIn = true
     },
 
@@ -33,6 +42,7 @@ export const useRoomStore = defineStore('room', {
       this.roomID = ''
       this.userID = ''
       this.token = ''
+      this.userName = ''
       this.isLoggedIn = false
     },
   },

@@ -51,7 +51,10 @@ interface Props {
 
 interface Emits {
   (e: 'update:open', value: boolean): void
-  (e: 'login-success', data: { roomID: string; userID: string; token: string }): void
+  (
+    e: 'login-success',
+    data: { roomID: string; userID: string; token: string; userName: string }
+  ): void
   (e: 'logout'): void
 }
 
@@ -68,6 +71,7 @@ const formData = ref({
   roomID: roomStore.roomID || '0033',
   userID: roomStore.userID || '',
   token: roomStore.token || '',
+  userName: roomStore.userName || '',
 })
 
 // 生成 UserID
@@ -103,6 +107,9 @@ watch(
       }
       if (roomStore.token) {
         formData.value.token = roomStore.token
+      }
+      if (roomStore.userName) {
+        formData.value.userName = roomStore.userName
       }
     }
   }
@@ -157,12 +164,14 @@ const handleLogin = async () => {
         roomID: formData.value.roomID,
         userID: formData.value.userID,
         token: formData.value.token,
+        userName: formData.value.userName,
       })
       message.success('登录成功')
       emit('login-success', {
         roomID: formData.value.roomID,
         userID: formData.value.userID,
         token: formData.value.token,
+        userName: formData.value.userName,
       })
     } else {
       message.error('登录失败')

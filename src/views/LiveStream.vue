@@ -639,11 +639,26 @@ const toggleStreaming = async () => {
   }
 
   if (isStreaming.value) {
-    // 停止推流
-    if (localStream && currentStreamID) {
+    // 停止屏幕共享推流（如果存在）
+    if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
       try {
-        // 停止推流
-        zg.stopPublishingStream(currentStreamID)
+        zg.stopPublishingStream(screenStreamID.value)
+        zg.destroyStream(screenStream.value)
+        screenStream.value = null
+        screenStreamID.value = ''
+        isScreenSharing.value = false
+      } catch {
+        // 静默处理错误
+      }
+    }
+
+    // 停止主推流
+    if (localStream) {
+      try {
+        // 如果有推流ID，先停止推流
+        if (currentStreamID) {
+          zg.stopPublishingStream(currentStreamID)
+        }
         // 清除虚拟背景（如果存在）
         try {
           await clearVirtualBackground()
@@ -741,9 +756,6 @@ const toggleStreaming = async () => {
         }
       }
 
-      // 开始推流
-      currentStreamID = roomStore.roomID || 'stream_' + Date.now()
-
       // 如果已选中图片素材，应用虚拟背景
       if (
         selectedMaterial.value?.type === 'image' &&
@@ -762,14 +774,17 @@ const toggleStreaming = async () => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const streamResponse = (await getStream(roomIdForAPI)) as any
           if (streamResponse.code === 0 && streamResponse.data) {
-            const { message: broadcastMessage } = streamResponse.data
+            const { message: broadcastMessage, sessionID, streamID } = streamResponse.data || {}
 
             // 使用 sendBroadcastMessage 发送房间广播消息
-            if (broadcastMessage && broadcastMessage.length > 0) {
+            if (broadcastMessage && sessionID && streamID) {
               try {
                 await zg.sendBroadcastMessage(roomIdForAPI, broadcastMessage)
-                zg.startPublishingStream(streamResponse.data.streamID, localStream, {
+                // 保存实际的推流 streamID
+                currentStreamID = streamID
+                zg.startPublishingStream(currentStreamID, localStream, {
                   videoCodec: 'VP8',
+                  extraInfo: String(sessionID),
                 })
               } catch {
                 // 静默处理错误
@@ -779,6 +794,8 @@ const toggleStreaming = async () => {
         }
       } catch {
         // 静默处理错误，不阻塞直播流程
+        // 如果接口调用失败，使用备用 streamID
+        currentStreamID = roomStore.roomID || 'stream_' + Date.now()
       }
 
       isStreaming.value = true
@@ -802,6 +819,65 @@ const handleUserLogout = () => {
   router.push('/login')
 }
 
+// 清理资源的通用函数
+const cleanupResources = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  const roomID = roomStore.roomID
+
+  if (zg && roomID) {
+    try {
+      // 停止推流
+      if (localStream) {
+        if (currentStreamID) {
+          zg.stopPublishingStream(currentStreamID)
+        }
+        // 清除虚拟背景（如果存在）
+        try {
+          await clearVirtualBackground()
+        } catch {
+          // 静默处理错误
+        }
+        zg.destroyStream(localStream)
+        localStream = null
+        currentStreamID = ''
+      }
+
+      // 停止屏幕共享
+      if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
+        zg.stopPublishingStream(screenStreamID.value)
+        zg.destroyStream(screenStream.value)
+        screenStream.value = null
+        screenStreamID.value = ''
+        isScreenSharing.value = false
+      }
+
+      // 退出直播间
+      try {
+        await zg.logoutRoom(roomID)
+      } catch {
+        // 1002002 表示未登录，这是正常的，可以忽略
+      }
+    } catch {
+      // 静默处理错误
+    }
+  }
+
+  // 清理 roomStore 数据
+  roomStore.clearRoomInfo()
+}
+
+// 浏览器刷新/关闭时的处理
+const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+  // 如果已经登录直播间，显示确认提示
+  if (roomStore.isLoggedIn) {
+    // 现代浏览器要求设置 returnValue 来显示确认对话框
+    event.preventDefault()
+    event.returnValue = '离开直播间将断开连接，确定要离开吗？'
+    return event.returnValue
+  }
+}
+
 // 路由离开守卫：显示确认弹窗
 onBeforeRouteLeave((_to, _from, next) => {
   // 如果已经登录直播间，显示确认弹窗
@@ -812,43 +888,7 @@ onBeforeRouteLeave((_to, _from, next) => {
       okText: '确定',
       cancelText: '取消',
       async onOk() {
-        // 先退出 ZEGO 房间
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const zg = (window as any).zg
-        const roomID = roomStore.roomID
-
-        if (zg && roomID) {
-          try {
-            // 停止推流
-            if (localStream && currentStreamID) {
-              zg.stopPublishingStream(currentStreamID)
-              zg.destroyStream(localStream)
-              localStream = null
-              currentStreamID = ''
-            }
-
-            // 停止屏幕共享
-            if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
-              zg.stopPublishingStream(screenStreamID.value)
-              zg.destroyStream(screenStream.value)
-              screenStream.value = null
-              screenStreamID.value = ''
-              isScreenSharing.value = false
-            }
-
-            // 退出直播间
-            try {
-              await zg.logoutRoom(roomID)
-            } catch {
-              // 1002002 表示未登录，这是正常的，可以忽略
-            }
-          } catch {
-            // 静默处理错误
-          }
-        }
-
-        // 清理 roomStore 数据
-        roomStore.clearRoomInfo()
+        await cleanupResources()
         next()
       },
       onCancel() {
@@ -868,7 +908,7 @@ onMounted(async () => {
   const roomId = roomStore.roomID
   const userID = roomStore.userID
   const token = roomStore.token
-
+  const userName = roomStore.userName
   if (roomId && userID && token) {
     isInitializing.value = true
 
@@ -887,7 +927,7 @@ onMounted(async () => {
       }
 
       // 自动登录直播间
-      await autoLoginRoom(roomId, userID, token)
+      await autoLoginRoom(roomId, userID, token, userName)
     } catch {
       message.error('初始化失败，请重试')
     } finally {
@@ -901,10 +941,13 @@ onMounted(async () => {
 
   updateTime()
   timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
+
+  // 添加浏览器刷新/关闭时的提示
+  window.addEventListener('beforeunload', handleBeforeUnload)
 })
 
 // 自动登录直播间
-const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
+const autoLoginRoom = async (roomID: string, userID: string, token: string, userName: string) => {
   // 如果传入的 roomID 为空，尝试从 roomStore 获取
   const actualRoomID = roomID || roomStore.roomID
   const actualUserID = userID || roomStore.userID
@@ -936,7 +979,7 @@ const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
     // 登录直播间
     const result = await zg.loginRoom(actualRoomID, actualToken, {
       userID: actualUserID,
-      userName: actualUserID,
+      userName: userName,
     })
 
     if (result) {
@@ -952,6 +995,9 @@ const autoLoginRoom = async (roomID: string, userID: string, token: string) => {
 }
 
 onUnmounted(() => {
+  // 移除浏览器刷新/关闭时的事件监听器
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+
   if (timeInterval) {
     clearInterval(timeInterval)
   }
@@ -1261,6 +1307,8 @@ onUnmounted(() => {
   background: #0f1419;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .video-preview {
@@ -1272,6 +1320,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .video-placeholder {

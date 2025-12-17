@@ -86,7 +86,7 @@
               v-for="room in roomList"
               :key="room.ID"
               class="room-item"
-              :class="{ 'room-item-disabled': room.roomStatus === 2 }"
+              :class="{ 'room-item-disabled': room.roomStatus !== 0 }"
               @click="handleRoomClick(room)"
             >
               <div class="room-icon">
@@ -247,8 +247,13 @@ const getStatusColor = (status: number) => {
 
 // 点击房间
 const handleRoomClick = async (room: RoomListItem) => {
-  // 如果直播已结束，不能点击
-  if (room.roomStatus === 2) {
+  // 只有未开播状态（0）才能点击进入
+  if (room.roomStatus !== 0) {
+    if (room.roomStatus === 1) {
+      message.warning('直播中，无法进入')
+    } else if (room.roomStatus === 2) {
+      message.warning('直播已结束，无法进入')
+    }
     return
   }
 
@@ -275,6 +280,7 @@ const handleRoomClick = async (room: RoomListItem) => {
         roomID: String(room.RoomID),
         userID: user?.userID || '',
         token: roomToken,
+        userName: user?.userName || '',
       })
 
       // 跳转到直播间（不需要传递参数，直接从 store 读取）

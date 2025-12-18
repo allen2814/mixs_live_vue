@@ -42,7 +42,9 @@
 
         <!-- 测试前置条件按钮 -->
         <div class="header-info">
-          <a-button type="default" size="small" @click="showLoginModal"> 测试前置条件 </a-button>
+          <a-button v-if="false" type="default" size="small" @click="showLoginModal">
+            测试前置条件
+          </a-button>
         </div>
 
         <!-- 用户信息下拉菜单 -->

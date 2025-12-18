@@ -19,7 +19,7 @@ export default defineConfig({
     ],
     proxy: {
       '/api': {
-        target: 'http://api.easyipx.zuidie.net',
+        target: 'http://devdistapi.mixs.cn',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/api/, ''),
       },

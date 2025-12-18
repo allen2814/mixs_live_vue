@@ -71,14 +71,9 @@
                     <span class="text-white">扩音器</span>
                   </div>
                 </a-space>
-                <a-button type="text" size="small" class="icon-btn white-icon-btn">
-                  <template #icon>
-                    <SettingOutlined class="white-icon" />
-                  </template>
-                </a-button>
               </div>
               <a-slider
-                :value="volume"
+                :value="props.volume"
                 :min="0"
                 :max="100"
                 :tooltip-formatter="(val: number) => `${val}%`"
@@ -160,7 +155,7 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, computed, onUnmounted } from 'vue'
-import { ReloadOutlined, SoundOutlined, SettingOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined, SoundOutlined } from '@ant-design/icons-vue'
 import { Empty } from 'ant-design-vue'
 import { useRoomStore } from '@/stores/room'
 
@@ -194,7 +189,7 @@ const currentRoomID = computed(() => roomStore.roomID)
 const currentUserID = computed(() => roomStore.userID)
 
 // 从 props 中解构，以便在模板中使用
-const { isStreaming, volume } = props
+const { isStreaming } = props
 
 // 声浪监听相关
 const isSoundLevelMonitoring = ref(false)
@@ -682,15 +677,6 @@ onUnmounted(() => {
 
 .white-icon {
   color: #fff !important;
-}
-
-.white-icon-btn {
-  color: #fff !important;
-}
-
-.white-icon-btn:hover {
-  color: #1890ff !important;
-  background: rgba(24, 144, 255, 0.1);
 }
 
 .volume-slider {

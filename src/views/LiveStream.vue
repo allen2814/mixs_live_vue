@@ -22,7 +22,7 @@
         <!-- ID和分辨率 -->
         <div class="header-info">
           <a-space size="small">
-            <span class="info-text">[ID:231731] 1</span>
+            <span class="info-text">[ID:{{ roomStore.roomID || '-' }}]</span>
             <a-button type="text" size="small" class="icon-btn">
               <template #icon>
                 <ReloadOutlined />
@@ -686,6 +686,21 @@ const toggleStreaming = async () => {
     if (videoElement) {
       videoElement.innerHTML =
         '<div class="video-placeholder"><span>直播预览区域-点击右下角开始直播</span></div>'
+    }
+
+    // 发送结束直播消息
+    try {
+      const roomID = roomStore.roomID
+      if (roomID && zg) {
+        const messageJson = {
+          event: 'stream_close',
+          room_id: String(roomID),
+        }
+        const messageJsonString = JSON.stringify(messageJson)
+        await zg.sendBroadcastMessage(roomID, messageJsonString)
+      }
+    } catch {
+      // 静默处理错误
     }
 
     isStreaming.value = false

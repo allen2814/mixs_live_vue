@@ -90,7 +90,7 @@
         </a-tab-pane>
 
         <!-- 房间消息内容 -->
-        <a-tab-pane key="message">
+        <a-tab-pane key="message" class="message-tab-pane">
           <div class="message-section">
             <!-- 消息列表 -->
             <div ref="messageListRef" class="message-list">
@@ -100,7 +100,9 @@
                 :class="['message-item', msg.isOwn ? 'message-own' : 'message-other']"
               >
                 <div class="message-header">
-                  <span class="message-user">{{ msg.userName }}</span>
+                  <span class="message-user" :title="msg.userName">
+                    {{ formatUserName(msg.userName) }}
+                  </span>
                   <span class="message-time">{{ msg.time }}</span>
                 </div>
                 <div class="message-content">{{ msg.content }}</div>
@@ -209,6 +211,15 @@ const formatTime = (timestamp: number): string => {
   return `${hours}:${minutes}:${seconds}`
 }
 
+// 格式化用户名，超过10位显示...
+const formatUserName = (userName: string): string => {
+  if (!userName) return ''
+  if (userName.length > 10) {
+    return userName.substring(0, 10) + '...'
+  }
+  return userName
+}
+
 // 添加消息到列表
 const addMessage = (message: MessageItem) => {
   messageList.value.push(message)
@@ -232,6 +243,17 @@ const handleSendMessage = async () => {
   }
 
   const message = messageInput.value.trim()
+  const messageJson = {
+    event: 'user_message',
+    message_category: 2,
+    room_id: String(currentRoomID.value),
+    user_id: String(currentUserID.value),
+    user_name: roomStore.userName,
+    stream_id: '',
+    content: String(message),
+    avatar: 'https://oss-api-user.zuidie.net/default-avatar.png',
+  }
+  const messageJsonString = JSON.stringify(messageJson)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (!zg) {
@@ -239,12 +261,12 @@ const handleSendMessage = async () => {
   }
 
   try {
-    // 使用 sendBarrageMessage 发送弹幕消息
-    const result = await zg.sendBarrageMessage(currentRoomID.value, message)
+    // 使用 sendBroadcastMessage 发送广播消息
+    const result = await zg.sendBroadcastMessage(currentRoomID.value, messageJsonString)
     if (result.errorCode === 0) {
       // 发送成功后，立即在本地显示消息
       addMessage({
-        userName: currentUserID.value,
+        userName: roomStore.userName,
         content: message,
         time: formatTime(Date.now()),
         isOwn: true,
@@ -255,6 +277,27 @@ const handleSendMessage = async () => {
     }
   } catch (error) {
     console.error('发送消息失败:', error)
+  }
+}
+
+// 解析消息 JSON 字符串
+const parseMessageJson = (
+  messageStr: string
+): {
+  content: string
+  userName: string
+  userID: string
+} | null => {
+  try {
+    const messageJson = JSON.parse(messageStr)
+    return {
+      content: messageJson.content || '',
+      userName: messageJson.user_name || '',
+      userID: messageJson.user_id || '',
+    }
+  } catch {
+    // 如果不是 JSON 格式，返回原始消息
+    return null
   }
 }
 
@@ -271,12 +314,43 @@ const initMessageListeners = () => {
   zg.on('IMRecvBroadcastMessage', (_roomID: string, messageInfo: any[]) => {
     for (let i = 0; i < messageInfo.length; i++) {
       const msg = messageInfo[i]
-      addMessage({
-        userName: msg.fromUser?.userName || msg.fromUser?.userID || '未知用户',
-        content: msg.message || '',
-        time: formatTime(msg.sendTime || Date.now()),
-        isOwn: msg.fromUser?.userID === currentUserID.value,
-      })
+      const rawMessage = msg.message || ''
+
+      // 尝试解析 JSON 格式的消息
+      const parsedMessage = parseMessageJson(rawMessage)
+
+      let messageContent = rawMessage
+      let messageUserName = msg.fromUser?.userName || '未知用户'
+      let messageUserID = msg.fromUser?.userID || ''
+
+      // 如果解析成功，使用解析后的数据
+      if (parsedMessage) {
+        messageContent = parsedMessage.content
+        messageUserName = parsedMessage.userName || messageUserName
+        messageUserID = parsedMessage.userID || messageUserID
+      }
+
+      const isOwnMessage =
+        messageUserID === currentUserID.value || msg.fromUser?.userID === currentUserID.value
+
+      // 检查是否已存在相同的消息（避免重复添加自己刚发送的消息）
+      const existingMsg = messageList.value.find(
+        m =>
+          m.content === messageContent &&
+          m.userName === messageUserName &&
+          Math.abs(
+            new Date(msg.sendTime || Date.now()).getTime() -
+              new Date('2000-01-01 ' + m.time).getTime()
+          ) < 5000
+      )
+      if (!existingMsg) {
+        addMessage({
+          userName: messageUserName,
+          content: messageContent,
+          time: formatTime(msg.sendTime || Date.now()),
+          isOwn: isOwnMessage,
+        })
+      }
     }
   })
 
@@ -487,6 +561,33 @@ onUnmounted(() => {
   display: none;
 }
 
+.hidden-tabs :deep(.ant-tabs-content-holder) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden-tabs :deep(.ant-tabs-content) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hidden-tabs :deep(.ant-tabs-tabpane) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.message-tab-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .preview-section {
   margin-bottom: 24px;
 }
@@ -609,30 +710,40 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   padding: 0;
+  overflow: hidden;
+  margin: -16px;
+  min-height: 0;
 }
 
 .message-list {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 16px;
-  max-height: calc(100vh - 300px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .message-item {
-  margin-bottom: 16px;
   padding: 12px;
   border-radius: 8px;
-  background: #252a3a;
+  max-width: 80%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .message-own {
-  background: #1890ff;
-  margin-left: 20%;
+  background: #03da6b;
+  align-self: flex-end;
+  margin-left: auto;
 }
 
 .message-other {
-  background: #252a3a;
-  margin-right: 20%;
+  background: #1890ff;
+  align-self: flex-start;
+  margin-right: auto;
 }
 
 .message-header {
@@ -641,30 +752,30 @@ onUnmounted(() => {
   align-items: center;
   margin-bottom: 8px;
   font-size: 12px;
+  gap: 8px;
 }
 
 .message-user {
-  color: #1890ff;
+  color: #525050;
   font-weight: 600;
-}
-
-.message-own .message-user {
-  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .message-time {
-  color: #8c8c8c;
+  color: #525050;
   font-size: 11px;
-}
-
-.message-own .message-time {
-  color: rgba(255, 255, 255, 0.8);
+  flex-shrink: 0;
 }
 
 .message-content {
-  color: #fff;
+  color: #000;
   font-size: 14px;
   word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
 }
 
 .message-empty {
@@ -684,6 +795,7 @@ onUnmounted(() => {
   padding: 16px;
   border-top: 1px solid #2a2f3e;
   background: #1a1f2e;
+  flex-shrink: 0;
 }
 
 .message-input {

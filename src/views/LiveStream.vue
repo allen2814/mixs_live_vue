@@ -795,13 +795,13 @@ const toggleStreaming = async () => {
           if (streamResponse.code === 0 && streamResponse.data) {
             const {
               message: broadcastMessage,
-              sessionID,
+              sessionID = '',
               streamID,
               // url,
             } = streamResponse.data || {}
 
             // 使用 sendBroadcastMessage 发送房间广播消息
-            if (broadcastMessage && sessionID && streamID) {
+            if (broadcastMessage && streamID) {
               try {
                 await zg.sendBroadcastMessage(roomIdForAPI, broadcastMessage)
                 // 保存实际的推流 streamID

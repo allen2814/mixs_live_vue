@@ -136,15 +136,47 @@
         <a-tab-pane key="audience">
           <div class="audience-section">
             <div class="audience-header">
-              <h4 class="audience-title">在线观众榜</h4>
-              <a-button type="text" size="small" class="icon-btn">
+              <div class="audience-title-wrapper">
+                <h4 class="audience-title">在线观众</h4>
+                <span class="audience-count">({{ audienceList.length }})</span>
+              </div>
+              <a-button type="text" size="small" class="icon-btn" @click="handleRefreshAudience">
                 <template #icon>
                   <ReloadOutlined />
                 </template>
               </a-button>
             </div>
             <div class="audience-content">
-              <p class="audience-placeholder">展示本场观众榜单</p>
+              <div v-if="audienceList.length === 0" class="audience-empty">
+                <a-empty
+                  description="暂无观众"
+                  :image-style="{ height: '60px' }"
+                  class="empty-audience"
+                />
+              </div>
+              <div v-else class="audience-list">
+                <div
+                  v-for="(audience, index) in audienceList"
+                  :key="audience.userID || index"
+                  class="audience-item"
+                >
+                  <a-avatar :size="32" class="audience-avatar">
+                    <template #icon>
+                      <UserOutlined />
+                    </template>
+                  </a-avatar>
+                  <span class="audience-name" :title="audience.userName">
+                    {{ formatUserName(audience.userName || audience.userID) }}
+                  </span>
+                  <div class="audience-actions">
+                    <a-switch
+                      :checked="audience.isBlocked || false"
+                      size="small"
+                      @change="(checked: boolean) => handleBlockToggle(audience.userID, checked)"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </a-tab-pane>
@@ -155,7 +187,7 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, computed, onUnmounted } from 'vue'
-import { ReloadOutlined, SoundOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined, SoundOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { Empty } from 'ant-design-vue'
 import { useRoomStore } from '@/stores/room'
 
@@ -164,6 +196,13 @@ interface MessageItem {
   content: string
   time: string
   isOwn: boolean
+}
+
+interface AudienceItem {
+  userID: string
+  userName: string
+  avatar?: string
+  isBlocked?: boolean
 }
 
 interface Props {
@@ -183,6 +222,7 @@ const activeTab = ref<'preview' | 'message' | 'audience'>('preview')
 const messageList = ref<MessageItem[]>([])
 const messageInput = ref('')
 const messageListRef = ref<HTMLElement | null>(null)
+const audienceList = ref<AudienceItem[]>([])
 
 const isLoggedIn = computed(() => roomStore.isLoggedIn)
 const currentRoomID = computed(() => roomStore.roomID)
@@ -378,6 +418,106 @@ const initMessageListeners = () => {
   })
 }
 
+// 处理屏蔽切换
+const handleBlockToggle = (userID: string, blocked: boolean) => {
+  const audience = audienceList.value.find(a => a.userID === userID)
+  if (audience) {
+    audience.isBlocked = blocked
+    // 这里可以添加实际的屏蔽逻辑，比如调用 ZEGO SDK 的屏蔽接口
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zg = (window as any).zg
+    if (zg) {
+      try {
+        // 如果 ZEGO SDK 有屏蔽用户的接口，可以在这里调用
+        // zg.muteUser(userID, blocked)
+        console.log(`${blocked ? '屏蔽' : '取消屏蔽'}用户:`, userID)
+      } catch (error) {
+        console.error('屏蔽操作失败:', error)
+      }
+    }
+  }
+}
+
+// 刷新观众列表
+const handleRefreshAudience = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 保存当前的屏蔽状态
+    const blockedMap = new Map<string, boolean>()
+    audienceList.value.forEach(audience => {
+      if (audience.isBlocked) {
+        blockedMap.set(audience.userID, true)
+      }
+    })
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const userList = zg.getUserList() as any[]
+    if (userList && Array.isArray(userList)) {
+      audienceList.value = userList
+        .filter((user: any) => user.userID !== currentUserID.value)
+        .map((user: any) => ({
+          userID: user.userID,
+          userName: user.userName || user.userID,
+          avatar: user.avatar,
+          isBlocked: blockedMap.get(user.userID) || false,
+        }))
+    }
+  } catch (error) {
+    console.error('刷新观众列表失败:', error)
+  }
+}
+
+// 初始化观众监听
+const initAudienceListeners = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  // 监听房间用户更新（用户进入/离开）
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  zg.on('roomUserUpdate', (roomID: string, updateType: string, userList: any[]) => {
+    console.log('房间用户更新:', { roomID, updateType, userList })
+
+    if (updateType === 'ADD') {
+      // 用户进入
+      for (let i = 0; i < userList.length; i++) {
+        const user = userList[i]
+        // 排除自己
+        if (user.userID !== currentUserID.value) {
+          const existingUser = audienceList.value.find(a => a.userID === user.userID)
+          if (!existingUser) {
+            audienceList.value.push({
+              userID: user.userID,
+              userName: user.userName || user.userID,
+              avatar: user.avatar,
+              isBlocked: false,
+            })
+          }
+        }
+      }
+    } else if (updateType === 'DELETE') {
+      // 用户离开
+      for (let i = 0; i < userList.length; i++) {
+        const user = userList[i]
+        const index = audienceList.value.findIndex(a => a.userID === user.userID)
+        if (index > -1) {
+          audienceList.value.splice(index, 1)
+        }
+      }
+    }
+  })
+
+  // 初始化时获取当前房间的用户列表
+  handleRefreshAudience()
+}
+
 // 获取声浪条的颜色类
 const getBarClass = (level: number): string => {
   if (level === 0) {
@@ -495,8 +635,10 @@ watch(
   isLoggedIn => {
     if (isLoggedIn) {
       initMessageListeners()
+      initAudienceListeners()
     } else {
       messageList.value = []
+      audienceList.value = []
       // 如果未登录，停止声浪监听
       if (isSoundLevelMonitoring.value) {
         stopSoundLevelMonitoring()
@@ -818,6 +960,12 @@ onUnmounted(() => {
   margin-bottom: 16px;
 }
 
+.audience-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .audience-title {
   color: #fff;
   font-size: 14px;
@@ -825,18 +973,65 @@ onUnmounted(() => {
   margin: 0;
 }
 
+.audience-count {
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: normal;
+}
+
 .audience-content {
+  min-height: 150px;
+}
+
+.audience-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 150px;
 }
 
-.audience-placeholder {
+.empty-audience :deep(.ant-empty-description) {
   color: #8c8c8c;
+}
+
+.audience-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.audience-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.audience-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.audience-avatar {
+  flex-shrink: 0;
+  background: #1890ff;
+}
+
+.audience-name {
+  color: #fff;
   font-size: 14px;
-  margin: 0;
-  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.audience-actions {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .icon-btn {

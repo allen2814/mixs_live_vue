@@ -23,7 +23,7 @@ export interface LoginResponse {
   message: string
   data: {
     token: string
-    userInfo: {
+    user: {
       id: string
       username: string
       phone?: string

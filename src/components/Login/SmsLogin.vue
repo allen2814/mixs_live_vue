@@ -112,10 +112,10 @@ const handleSubmit = async () => {
     })) as unknown as LoginResponse
 
     if (response && response.data) {
-      const { token, userInfo } = response.data
-      if (token && userInfo) {
+      const { token, user } = response.data
+      if (token) {
         userInfoStore.setUserInfo({
-          ...userInfo,
+          ...user,
           token,
         })
         message.success('登录成功')

@@ -1016,10 +1016,17 @@ const autoLoginRoom = async (roomID: string, userID: string, token: string, user
     await new Promise(resolve => setTimeout(resolve, 500))
 
     // 登录直播间
-    const result = await zg.loginRoom(actualRoomID, actualToken, {
-      userID: actualUserID,
-      userName: userName,
-    })
+    const result = await zg.loginRoom(
+      actualRoomID,
+      actualToken,
+      {
+        userID: actualUserID,
+        userName: userName,
+      },
+      {
+        userUpdate: true,
+      }
+    )
 
     if (result) {
       // 初始化房间状态监听
@@ -1346,8 +1353,15 @@ onUnmounted(() => {
   background: #0f1419;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  max-height: calc(100vh - 64px - 48px);
+  overflow-y: auto;
   min-height: 0;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.center-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .video-preview {

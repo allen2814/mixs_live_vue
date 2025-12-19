@@ -377,6 +377,12 @@ const handleMaterialSelect = (material: Material) => {
   padding-top: 16px;
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.material-list-section::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .material-menu {

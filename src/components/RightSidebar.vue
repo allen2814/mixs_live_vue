@@ -155,6 +155,12 @@
                 />
               </div>
               <div v-else class="audience-list">
+                <!-- 表头 -->
+                <div class="audience-header-row">
+                  <span class="header-label">用户名</span>
+                  <span class="header-label">是否屏蔽</span>
+                </div>
+                <!-- 用户列表 -->
                 <div
                   v-for="(audience, index) in audienceList"
                   :key="audience.userID || index"
@@ -482,35 +488,41 @@ const initAudienceListeners = () => {
 
   // 监听房间用户更新（用户进入/离开）
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  zg.on('roomUserUpdate', (roomID: string, updateType: string, userList: any[]) => {
-    console.log('房间用户更新:', { roomID, updateType, userList })
+  zg.on('roomUserUpdate', (_roomID: string, updateType: string, userList: any[]) => {
+    try {
+      if (!userList || !Array.isArray(userList)) {
+        return
+      }
 
-    if (updateType === 'ADD') {
-      // 用户进入
-      for (let i = 0; i < userList.length; i++) {
-        const user = userList[i]
-        // 排除自己
-        if (user.userID !== currentUserID.value) {
-          const existingUser = audienceList.value.find(a => a.userID === user.userID)
-          if (!existingUser) {
-            audienceList.value.push({
-              userID: user.userID,
-              userName: user.userName || user.userID,
-              avatar: user.avatar,
-              isBlocked: false,
-            })
+      if (updateType === 'ADD') {
+        // 用户进入：添加新用户
+        for (let i = 0; i < userList.length; i++) {
+          const user = userList[i]
+          // 排除自己
+          if (user.userID !== currentUserID.value) {
+            const existingUser = audienceList.value.find(a => a.userID === user.userID)
+            if (!existingUser) {
+              audienceList.value.push({
+                userID: user.userID,
+                userName: user.userName || user.userID,
+                avatar: user.avatar,
+                isBlocked: false,
+              })
+            }
+          }
+        }
+      } else if (updateType === 'DELETE') {
+        // 用户离开：删除用户
+        for (let i = 0; i < userList.length; i++) {
+          const user = userList[i]
+          const index = audienceList.value.findIndex(a => a.userID === user.userID)
+          if (index > -1) {
+            audienceList.value.splice(index, 1)
           }
         }
       }
-    } else if (updateType === 'DELETE') {
-      // 用户离开
-      for (let i = 0; i < userList.length; i++) {
-        const user = userList[i]
-        const index = audienceList.value.findIndex(a => a.userID === user.userID)
-        if (index > -1) {
-          audienceList.value.splice(index, 1)
-        }
-      }
+    } catch (error) {
+      console.error('更新观众列表失败:', error)
     }
   })
 
@@ -692,6 +704,12 @@ onUnmounted(() => {
   padding: 16px;
   height: calc(100% - 73px);
   overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.sider-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .hidden-tabs :deep(.ant-tabs-nav) {
@@ -851,6 +869,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.message-list::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .message-item {
@@ -981,6 +1005,14 @@ onUnmounted(() => {
 
 .audience-content {
   min-height: 150px;
+  max-height: 500px;
+  overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.audience-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .audience-empty {
@@ -997,9 +1029,32 @@ onUnmounted(() => {
 .audience-list {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.audience-header-row {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  max-height: 400px;
-  overflow-y: auto;
+  padding: 8px;
+  border-bottom: 1px solid #2a2f3e;
+  margin-bottom: 4px;
+}
+
+.header-label {
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.header-label:first-child {
+  flex: 1;
+  margin-left: 44px; /* 与头像宽度对齐 */
+}
+
+.header-label:last-child {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .audience-item {

@@ -317,7 +317,7 @@ onMounted(() => {
 
 <style scoped lang="css">
 .room-list-container {
-  min-height: 100vh;
+  min-height: 90vh;
   background: #0f1419;
   display: flex;
   flex-direction: column;
@@ -502,7 +502,14 @@ onMounted(() => {
 .list-content {
   flex: 1;
   padding: 24px;
+  max-height: calc(100vh - 64px);
   overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.list-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 .content-wrapper {

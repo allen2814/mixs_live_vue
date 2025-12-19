@@ -8,18 +8,28 @@ import App from './App.vue'
 import { createZegoExpressEngine } from './utils/zego'
 import { useUserInfoStore } from './stores/userInfo'
 
-// 初始化 ZEGO 引擎
-createZegoExpressEngine()
+// 初始化应用
+async function initApp() {
+  try {
+    // 初始化 ZEGO 引擎
+    await createZegoExpressEngine()
+  } catch (error) {
+    console.error('ZEGO 引擎初始化失败:', error)
+    // 即使 ZEGO 初始化失败，也继续启动应用
+  }
 
-const app = createApp(App)
-const pinia = createPinia()
+  const app = createApp(App)
+  const pinia = createPinia()
 
-app.use(pinia)
-app.use(router)
-app.use(Antd)
+  app.use(pinia)
+  app.use(router)
+  app.use(Antd)
 
-// 恢复用户信息
-const userInfoStore = useUserInfoStore()
-userInfoStore.restoreUserInfo()
+  // 恢复用户信息
+  const userInfoStore = useUserInfoStore()
+  userInfoStore.restoreUserInfo()
 
-app.mount('#app')
+  app.mount('#app')
+}
+
+initApp()

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import * as ZEGO from 'zego-express-engine-webrtc'
+import { ZegoExpressEngine } from 'zego-express-engine-webrtc'
 
 export interface ZegoConfig {
   appID: number
@@ -9,7 +9,7 @@ export interface ZegoConfig {
 
 export const useZegoStore = defineStore('zego', {
   state: () => ({
-    zego: null as ZEGO.ZegoExpressEngine | null,
+    zego: null as ZegoExpressEngine | null,
     isInitialized: false,
     isStreaming: false,
     streamID: '',
@@ -22,7 +22,7 @@ export const useZegoStore = defineStore('zego', {
       }
 
       try {
-        this.zego = new ZEGO.ZegoExpressEngine(config.appID, config.server)
+        this.zego = new ZegoExpressEngine(config.appID, config.server)
         this.isInitialized = true
         return true
       } catch (error) {

@@ -36,7 +36,7 @@
 import { ref, h } from 'vue'
 import { message } from 'ant-design-vue'
 import { MobileOutlined, SafetyOutlined } from '@ant-design/icons-vue'
-import { loginBySms, sendSmsCode } from '@/api'
+import { loginBySms, sendSmsCode, type LoginResponse } from '@/api'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Rule } from 'ant-design-vue/es/form'
 
@@ -106,19 +106,21 @@ const handleSendCode = async () => {
 const handleSubmit = async () => {
   loading.value = true
   try {
-    const response = await loginBySms({
+    const response = (await loginBySms({
       phone: formData.value.phone,
       code: formData.value.code,
-    })
+    })) as unknown as LoginResponse
 
-    if (response.data) {
+    if (response && response.data) {
       const { token, userInfo } = response.data
-      userInfoStore.setUserInfo({
-        ...userInfo,
-        token,
-      })
-      message.success('登录成功')
-      emit('login-success')
+      if (token && userInfo) {
+        userInfoStore.setUserInfo({
+          ...userInfo,
+          token,
+        })
+        message.success('登录成功')
+        emit('login-success')
+      }
     }
   } catch {
     // 错误已在拦截器中处理

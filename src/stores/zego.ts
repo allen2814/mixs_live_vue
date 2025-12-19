@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import ZegoExpressEngine from 'zego-express-engine-webrtc'
+import * as ZEGO from 'zego-express-engine-webrtc'
 
 export interface ZegoConfig {
   appID: number
@@ -7,9 +7,12 @@ export interface ZegoConfig {
   token: string
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ZegoInstance = any
+
 export const useZegoStore = defineStore('zego', {
   state: () => ({
-    zego: null as ZegoExpressEngine | null,
+    zego: null as ZegoInstance | null,
     isInitialized: false,
     isStreaming: false,
     streamID: '',
@@ -22,6 +25,9 @@ export const useZegoStore = defineStore('zego', {
       }
 
       try {
+        // ZEGO SDK 可能使用 default 导出或命名导出
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const ZegoExpressEngine = (ZEGO as any).default || (ZEGO as any).ZegoExpressEngine || ZEGO
         this.zego = new ZegoExpressEngine(config.appID, config.server)
         this.isInitialized = true
         return true

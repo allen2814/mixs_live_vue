@@ -302,7 +302,7 @@ const handleDeleteMaterial = (id: string) => {
   if (index > -1) {
     const material = materialList.value[index]
     // 清理 URL
-    if (material.url && material.file) {
+    if (material && material.url && material.file) {
       URL.revokeObjectURL(material.url)
     }
     materialList.value.splice(index, 1)

@@ -30,7 +30,7 @@
 import { ref, h } from 'vue'
 import { message } from 'ant-design-vue'
 import { UserOutlined, LockOutlined } from '@ant-design/icons-vue'
-import { loginByPassword } from '@/api'
+import { loginByPassword, type LoginResponse } from '@/api'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Rule } from 'ant-design-vue/es/form'
 
@@ -55,19 +55,21 @@ const rules: Record<string, Rule[]> = {
 const handleSubmit = async () => {
   loading.value = true
   try {
-    const response = await loginByPassword({
+    const response = (await loginByPassword({
       username: formData.value.username,
       password: formData.value.password,
-    })
+    })) as unknown as LoginResponse
 
-    if (response.data) {
+    if (response && response.data) {
       const { token, userInfo } = response.data
-      userInfoStore.setUserInfo({
-        ...userInfo,
-        token,
-      })
-      message.success('登录成功')
-      emit('login-success')
+      if (token && userInfo) {
+        userInfoStore.setUserInfo({
+          ...userInfo,
+          token,
+        })
+        message.success('登录成功')
+        emit('login-success')
+      }
     }
   } catch {
     // 错误已在拦截器中处理

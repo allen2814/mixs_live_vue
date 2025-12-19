@@ -150,7 +150,7 @@ const activeTab = ref<'video' | 'audio'>('video')
 const selectedKeys = ref<string[]>(['video'])
 
 const videoSettings = ref({
-  resolution: '720x1280', // 采集分辨率
+  resolution: '360x640', // 采集分辨率
   frameRate: '15', // 视频帧率
   bitrate: 1000, // 视频码率 (kbps)
   mirror: true, // 镜像模式
@@ -177,7 +177,7 @@ watch(
       if (currentVideoSettings) {
         // 同步当前视频设置
         videoSettings.value = {
-          resolution: currentVideoSettings.resolution || '720x1280',
+          resolution: currentVideoSettings.resolution || '360x640',
           frameRate: String(currentVideoSettings.frameRate || 15),
           bitrate: currentVideoSettings.bitrate || 1000,
           mirror: currentVideoSettings.mirror !== false, // 默认 true

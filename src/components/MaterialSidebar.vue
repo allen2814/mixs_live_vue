@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, withDefaults } from 'vue'
+import { ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   CameraOutlined,

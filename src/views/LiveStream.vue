@@ -28,7 +28,7 @@
                 <ReloadOutlined />
               </template>
             </a-button>
-            <a-tag class="resolution-tag-header">720p</a-tag>
+            <a-tag class="resolution-tag-header">{{ currentResolution }}</a-tag>
           </a-space>
         </div>
 
@@ -273,6 +273,9 @@ const streamStats = ref({
   frameRate: 0,
   bitrate: '0',
 })
+
+// 当前分辨率显示
+const currentResolution = ref('480x640')
 
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -716,11 +719,14 @@ const toggleStreaming = async () => {
       // 从 window 对象读取视频设置，如果没有则使用默认值
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const currentVideoSettings = (window as any).currentVideoSettings || {
-        resolution: '720x1280',
+        resolution: '480x640',
         frameRate: '15',
         bitrate: 1000,
         mirror: true,
       }
+
+      // 更新当前分辨率显示
+      currentResolution.value = currentVideoSettings.resolution || '480x640'
 
       // 解析分辨率
       const [width, height] = currentVideoSettings.resolution.split('x').map(Number)
@@ -756,6 +762,9 @@ const toggleStreaming = async () => {
         bitrate: bitrate,
         mirror: mirror,
       }
+
+      // 更新当前分辨率显示
+      currentResolution.value = currentVideoSettings.resolution || '480x640'
 
       // 在预览区域显示
       const videoElement = document.querySelector('.video-preview') as HTMLElement
@@ -943,6 +952,13 @@ onMounted(async () => {
   // 恢复用户信息
   userInfoStore.restoreUserInfo()
 
+  // 初始化分辨率显示
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const currentVideoSettings = (window as any).currentVideoSettings
+  if (currentVideoSettings?.resolution) {
+    currentResolution.value = currentVideoSettings.resolution
+  }
+
   // 从 store 中获取 roomId、userID 和 token
   const roomId = roomStore.roomID
   const userID = roomStore.userID
@@ -983,6 +999,27 @@ onMounted(async () => {
 
   // 添加浏览器刷新/关闭时的提示
   window.addEventListener('beforeunload', handleBeforeUnload)
+
+  // 创建一个全局函数，供SettingsModal调用以更新分辨率显示
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(window as any).updateResolutionDisplay = (resolution: string) => {
+    if (resolution) {
+      currentResolution.value = resolution
+    }
+  }
+
+  // 定期检查分辨率设置变化（用于响应设置弹窗中的修改）
+  const resolutionCheckInterval = window.setInterval(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const settings = (window as any).currentVideoSettings
+    if (settings?.resolution && settings.resolution !== currentResolution.value) {
+      currentResolution.value = settings.resolution
+    }
+  }, 200) // 每200ms检查一次，更及时
+
+  // 保存定时器ID以便清理
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(window as any).resolutionCheckInterval = resolutionCheckInterval
 })
 
 // 自动登录直播间
@@ -1046,6 +1083,22 @@ onUnmounted(() => {
 
   if (timeInterval) {
     clearInterval(timeInterval)
+  }
+
+  // 清除分辨率检查定时器
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const resolutionCheckInterval = (window as any).resolutionCheckInterval
+  if (resolutionCheckInterval) {
+    clearInterval(resolutionCheckInterval)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (window as any).resolutionCheckInterval
+  }
+
+  // 清理全局更新函数
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if ((window as any).updateResolutionDisplay) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (window as any).updateResolutionDisplay
   }
 
   // 清理 ZEGO 相关资源

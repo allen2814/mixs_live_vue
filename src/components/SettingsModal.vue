@@ -150,7 +150,7 @@ const activeTab = ref<'video' | 'audio'>('video')
 const selectedKeys = ref<string[]>(['video'])
 
 const videoSettings = ref({
-  resolution: '360x640', // 采集分辨率
+  resolution: '480x640', // 采集分辨率
   frameRate: '15', // 视频帧率
   bitrate: 1000, // 视频码率 (kbps)
   mirror: true, // 镜像模式
@@ -173,15 +173,33 @@ watch(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const localStream = (window as any).localStream
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const currentVideoSettings = (window as any).currentVideoSettings
-      if (currentVideoSettings) {
-        // 同步当前视频设置
-        videoSettings.value = {
-          resolution: currentVideoSettings.resolution || '360x640',
-          frameRate: String(currentVideoSettings.frameRate || 15),
-          bitrate: currentVideoSettings.bitrate || 1000,
-          mirror: currentVideoSettings.mirror !== false, // 默认 true
+      let currentVideoSettings = (window as any).currentVideoSettings
+      
+      // 如果不存在设置，初始化默认设置
+      if (!currentVideoSettings) {
+        currentVideoSettings = {
+          resolution: '480x640',
+          frameRate: '15',
+          bitrate: 1000,
+          mirror: true,
         }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentVideoSettings = currentVideoSettings
+        
+        // 立即更新LiveStream的显示
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const updateResolutionDisplay = (window as any).updateResolutionDisplay
+        if (updateResolutionDisplay && typeof updateResolutionDisplay === 'function') {
+          updateResolutionDisplay(currentVideoSettings.resolution)
+        }
+      }
+      
+      // 同步当前视频设置
+      videoSettings.value = {
+        resolution: currentVideoSettings.resolution || '480x640',
+        frameRate: String(currentVideoSettings.frameRate || 15),
+        bitrate: currentVideoSettings.bitrate || 1000,
+        mirror: currentVideoSettings.mirror !== false, // 默认 true
       }
       if (localStream) {
         // 如果流对象有方法可以读取当前状态，则同步
@@ -260,10 +278,22 @@ const handleVideoSettingChange = (setting: string, value: any) => {
         // 分辨率、帧率、码率需要重新创建流才能生效
         // 这里只保存设置，实际应用需要在 LiveStream 组件中重新创建流
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(window as any).currentVideoSettings = {
+        const updatedSettings = {
           ...videoSettings.value,
           [setting]: value,
         }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentVideoSettings = updatedSettings
+        
+        // 如果是分辨率变化，立即更新LiveStream的显示
+        if (setting === 'resolution' && value) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const updateResolutionDisplay = (window as any).updateResolutionDisplay
+          if (updateResolutionDisplay && typeof updateResolutionDisplay === 'function') {
+            updateResolutionDisplay(value)
+          }
+        }
+        
         console.warn('视频配置已更新，需要重新开始直播才能生效')
         break
       }

@@ -70,3 +70,41 @@ export interface StreamResponse {
 export const getStream = (room_id: string | number) => {
   return request.post<StreamResponse>('/live/api/stream', { room_id })
 }
+
+// 获取用户状态响应
+export interface UserStatusResponse {
+  code: number
+  data: {
+    status: string // 1=允许, 2=禁止
+  }
+  msg: string
+}
+
+// 获取用户状态
+export const getUserStatus = (params: {
+  room_id: string
+  event: string
+  user_id: string
+}) => {
+  return request.get<UserStatusResponse>('/live/api/user/status', { params })
+}
+
+// 更新用户状态请求参数
+export interface UpdateUserStatusParams {
+  room_id: string
+  user_id: string
+  event: string
+  status: string // 1=允许, 2=禁止
+}
+
+// 更新用户状态响应
+export interface UpdateUserStatusResponse {
+  code: number
+  data: any
+  msg: string
+}
+
+// 更新用户状态
+export const updateUserStatus = (params: UpdateUserStatusParams) => {
+  return request.post<UpdateUserStatusResponse>('/live/api/user/update', params)
+}

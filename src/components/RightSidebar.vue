@@ -158,7 +158,7 @@
                 <!-- 表头 -->
                 <div class="audience-header-row">
                   <span class="header-label">用户名</span>
-                  <span class="header-label">是否屏蔽</span>
+                  <span class="header-label">是否禁言</span>
                 </div>
                 <!-- 用户列表 -->
                 <div
@@ -178,8 +178,12 @@
                     <a-switch
                       :checked="audience.isBlocked || false"
                       size="small"
+                      class="mute-switch"
                       @change="(checked: boolean) => handleBlockToggle(audience.userID, checked)"
-                    />
+                    >
+                      <template #checkedChildren>禁言</template>
+                      <template #unCheckedChildren>不禁言</template>
+                    </a-switch>
                   </div>
                 </div>
               </div>
@@ -194,8 +198,14 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, computed, onUnmounted } from 'vue'
 import { ReloadOutlined, SoundOutlined, UserOutlined } from '@ant-design/icons-vue'
-import { Empty } from 'ant-design-vue'
+import { Empty, message } from 'ant-design-vue'
 import { useRoomStore } from '@/stores/room'
+import {
+  getUserStatus,
+  updateUserStatus,
+  type UserStatusResponse,
+  type UpdateUserStatusResponse,
+} from '@/api/room'
 
 interface MessageItem {
   userName: string
@@ -424,54 +434,90 @@ const initMessageListeners = () => {
   })
 }
 
-// 处理屏蔽切换
-const handleBlockToggle = (userID: string, blocked: boolean) => {
-  const audience = audienceList.value.find(a => a.userID === userID)
-  if (audience) {
-    audience.isBlocked = blocked
-    // 这里可以添加实际的屏蔽逻辑，比如调用 ZEGO SDK 的屏蔽接口
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const zg = (window as any).zg
-    if (zg) {
-      try {
-        // 如果 ZEGO SDK 有屏蔽用户的接口，可以在这里调用
-        // zg.muteUser(userID, blocked)
-        console.log(`${blocked ? '屏蔽' : '取消屏蔽'}用户:`, userID)
-      } catch (error) {
-        console.error('屏蔽操作失败:', error)
-      }
-    }
-  }
-}
-
-// 刷新观众列表
-const handleRefreshAudience = () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const zg = (window as any).zg
-  if (!zg) {
+// 获取用户状态
+const fetchUserStatus = async (userID: string, user: AudienceItem) => {
+  if (!currentRoomID.value) {
     return
   }
 
   try {
-    // 保存当前的屏蔽状态
-    const blockedMap = new Map<string, boolean>()
-    audienceList.value.forEach(audience => {
-      if (audience.isBlocked) {
-        blockedMap.set(audience.userID, true)
-      }
-    })
+    const response = (await getUserStatus({
+      room_id: String(currentRoomID.value),
+      event: 'user_muted',
+      user_id: userID,
+    })) as unknown as UserStatusResponse
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const userList = zg.getUserList() as any[]
-    if (userList && Array.isArray(userList)) {
-      audienceList.value = userList
-        .filter((user: any) => user.userID !== currentUserID.value)
-        .map((user: any) => ({
-          userID: user.userID,
-          userName: user.userName || user.userID,
-          avatar: user.avatar,
-          isBlocked: blockedMap.get(user.userID) || false,
-        }))
+    if (response.code === 0 && response.data) {
+      // status: 1=允许, 2=禁止
+      // isBlocked: true=禁止, false=允许
+      user.isBlocked = response.data.status === '2'
+    }
+  } catch (error) {
+    console.error('获取用户状态失败:', error)
+  }
+}
+
+// 处理屏蔽切换
+const handleBlockToggle = async (userID: string, blocked: boolean) => {
+  const audience = audienceList.value.find(a => a.userID === userID)
+  if (!audience || !currentRoomID.value) {
+    return
+  }
+
+  // status: 1=允许, 2=禁止
+  const status = blocked ? '2' : '1'
+
+  try {
+    // 调用接口更新用户状态
+    const response = (await updateUserStatus({
+      room_id: String(currentRoomID.value),
+      user_id: userID,
+      event: 'user_muted',
+      status: status,
+    })) as unknown as UpdateUserStatusResponse
+
+    if (response.code === 0) {
+      // 更新本地状态
+      audience.isBlocked = blocked
+
+      // 发送广播消息
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const zg = (window as any).zg
+      if (zg) {
+        try {
+          const messageJson = {
+            event: 'user_muted',
+            user_id: userID,
+            status: status,
+            room_id: String(currentRoomID.value),
+          }
+          const messageJsonString = JSON.stringify(messageJson)
+          await zg.sendBroadcastMessage(currentRoomID.value, messageJsonString)
+        } catch (error) {
+          console.error('发送广播消息失败:', error)
+        }
+      }
+    } else {
+      // 如果接口调用失败，恢复 switch 状态
+      audience.isBlocked = !blocked
+      message.error(response.msg || '更新用户状态失败')
+    }
+  } catch (error) {
+    // 如果接口调用失败，恢复 switch 状态
+    audience.isBlocked = !blocked
+    console.error('更新用户状态失败:', error)
+    message.error('更新用户状态失败')
+  }
+}
+
+// 刷新观众列表
+const handleRefreshAudience = async () => {
+  // 刷新时，为现有观众列表中的每个用户重新获取状态
+  // 用户列表的更新通过 roomUserUpdate 事件来维护
+  try {
+    // 为每个用户获取状态
+    for (const user of audienceList.value) {
+      await fetchUserStatus(user.userID, user)
     }
   } catch (error) {
     console.error('刷新观众列表失败:', error)
@@ -502,12 +548,17 @@ const initAudienceListeners = () => {
           if (user.userID !== currentUserID.value) {
             const existingUser = audienceList.value.find(a => a.userID === user.userID)
             if (!existingUser) {
-              audienceList.value.push({
+              // 先添加用户，默认状态为 false
+              const newUser = {
                 userID: user.userID,
                 userName: user.userName || user.userID,
                 avatar: user.avatar,
                 isBlocked: false,
-              })
+              }
+              audienceList.value.push(newUser)
+
+              // 调用接口获取用户状态
+              fetchUserStatus(user.userID, newUser)
             }
           }
         }
@@ -1096,5 +1147,23 @@ onUnmounted(() => {
 .icon-btn:hover {
   color: #1890ff;
   background: rgba(24, 144, 255, 0.1);
+}
+
+/* 禁言开关样式 */
+.mute-switch :deep(.ant-switch-checked) {
+  background-color: #ff4d4f;
+}
+
+.mute-switch :deep(.ant-switch-checked:hover:not(.ant-switch-disabled)) {
+  background-color: #ff7875;
+}
+
+.mute-switch :deep(.ant-switch-handle::before) {
+  background-color: #fff;
+}
+
+.mute-switch :deep(.ant-switch-inner) {
+  color: #fff;
+  font-size: 12px;
 }
 </style>

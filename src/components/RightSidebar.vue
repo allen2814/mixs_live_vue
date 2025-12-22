@@ -492,7 +492,8 @@ const handleBlockToggle = async (userID: string, blocked: boolean) => {
             room_id: String(currentRoomID.value),
           }
           const messageJsonString = JSON.stringify(messageJson)
-          await zg.sendBroadcastMessage(currentRoomID.value, messageJsonString)
+          const toUserIDList = [userID]
+          await zg.sendCustomCommand(currentRoomID.value, messageJsonString, toUserIDList)
         } catch (error) {
           console.error('发送广播消息失败:', error)
         }

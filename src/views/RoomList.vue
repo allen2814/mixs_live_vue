@@ -23,7 +23,7 @@
               <template #icon>
                 <ReloadOutlined />
               </template>
-              同步
+              <span>同步</span>
             </a-button>
 
             <!-- 用户信息下拉菜单 -->
@@ -385,6 +385,9 @@ onMounted(() => {
 
 .icon-btn {
   color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .icon-btn:hover {

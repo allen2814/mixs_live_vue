@@ -81,11 +81,7 @@ export interface UserStatusResponse {
 }
 
 // 获取用户状态
-export const getUserStatus = (params: {
-  room_id: string
-  event: string
-  user_id: string
-}) => {
+export const getUserStatus = (params: { room_id: string; event: string; user_id: string }) => {
   return request.get<UserStatusResponse>('/live/api/user/status', { params })
 }
 
@@ -107,4 +103,22 @@ export interface UpdateUserStatusResponse {
 // 更新用户状态
 export const updateUserStatus = (params: UpdateUserStatusParams) => {
   return request.post<UpdateUserStatusResponse>('/live/api/user/update', params)
+}
+
+// 录制请求参数
+export interface RecordParams {
+  room_id: string
+  status: '1' | '2' // 1=开启录制, 2=关闭录制
+}
+
+// 录制响应
+export interface RecordResponse {
+  code: number
+  data: any
+  msg: string
+}
+
+// 控制录制
+export const controlRecord = (params: RecordParams) => {
+  return request.post<RecordResponse>('/live/api/record', params)
 }

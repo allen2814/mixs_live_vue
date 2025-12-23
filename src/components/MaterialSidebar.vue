@@ -98,7 +98,7 @@
 import { ref } from 'vue'
 import { message } from 'ant-design-vue'
 import {
-  CameraOutlined,
+  // CameraOutlined,
   DesktopOutlined,
   PlayCircleOutlined,
   PictureOutlined,
@@ -149,7 +149,7 @@ const checkLogin = (): boolean => {
 }
 
 const materialButtons = [
-  { key: 'camera', label: '摄像设备', icon: CameraOutlined },
+  // { key: 'camera', label: '摄像设备', icon: CameraOutlined },
   { key: 'screen', label: '屏幕共享', icon: DesktopOutlined },
   { key: 'media', label: '媒体文件', icon: PlayCircleOutlined },
   { key: 'image', label: '图片素材', icon: PictureOutlined },

@@ -129,6 +129,17 @@
           <a-space size="middle">
             <a-button
               type="default"
+              :class="['control-btn', 'record-btn', { 'record-btn-active': recordStatus === '1' }]"
+              @click="handleRecordClick"
+            >
+              <div class="flex items-center gap-2">
+                <CameraOutlined />
+                <span>{{ recordStatus === '1' ? '正在录制中' : '直播录制' }}</span>
+                <span v-if="recordStatus === '1'" class="record-dot"></span>
+              </div>
+            </a-button>
+            <a-button
+              type="default"
               class="control-btn"
               :disabled="isStreaming"
               @click="handleBeautyModalClick"
@@ -217,6 +228,7 @@ import {
   MobileOutlined,
   MailOutlined,
   LogoutOutlined,
+  CameraOutlined,
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
@@ -238,6 +250,7 @@ const userInfoStore = useUserInfoStore()
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
+const recordStatus = ref<'1' | '2'>('2') // 1=开启录制, 2=关闭录制
 
 // 监听音量变化，控制播放音量
 watch(volume, (newVolume: number) => {
@@ -568,6 +581,40 @@ const handleBeautyModalClick = () => {
     return
   }
   showBeautyModal()
+}
+
+// 处理录制按钮点击
+const handleRecordClick = async () => {
+  if (!checkLogin()) {
+    return
+  }
+
+  const roomId = roomStore.roomID
+  if (!roomId) {
+    message.warning('房间ID不存在')
+    return
+  }
+
+  try {
+    // 切换状态：如果当前是关闭(2)，则切换为开启(1)；如果当前是开启(1)，则切换为关闭(2)
+    const newStatus: '1' | '2' = recordStatus.value === '1' ? '2' : '1'
+
+    const { controlRecord } = await import('@/api/room')
+    const response = await controlRecord({
+      room_id: String(roomId),
+      status: newStatus,
+    })
+
+    if (response.code === 0) {
+      recordStatus.value = newStatus
+      message.success(newStatus === '1' ? '已开启录制' : '已关闭录制')
+    } else {
+      message.error(response.msg || '操作失败')
+    }
+  } catch (error) {
+    console.error('录制操作失败:', error)
+    message.error('操作失败，请重试')
+  }
 }
 
 // 处理美颜特效变化
@@ -1460,6 +1507,46 @@ onUnmounted(() => {
 
 .stream-btn {
   font-weight: 600;
+}
+
+/* 录制按钮样式 */
+.record-btn {
+  position: relative;
+}
+
+.record-btn-active {
+  background: #ff4d4f !important;
+  border-color: #ff4d4f !important;
+  color: #fff !important;
+}
+
+.record-btn-active:hover {
+  background: #ff7875 !important;
+  border-color: #ff7875 !important;
+  color: #fff !important;
+}
+
+/* 录制中红色闪动点 */
+.record-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-radius: 50%;
+  animation: recordPulse 1.5s ease-in-out infinite;
+  margin-left: 4px;
+}
+
+@keyframes recordPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
 }
 
 /* 底部状态栏 */

@@ -242,6 +242,7 @@ import LoginModal from '@/components/LoginModal.vue'
 import BeautyEffectModal from '@/components/BeautyEffectModal.vue'
 import MaterialPreviewModal from '@/components/MaterialPreviewModal.vue'
 import SettingsModal from '@/components/SettingsModal.vue'
+import type { RecordResponse } from '@/api'
 
 const router = useRouter()
 const zegoStore = useZegoStore()
@@ -600,10 +601,10 @@ const handleRecordClick = async () => {
     const newStatus: '1' | '2' = recordStatus.value === '1' ? '2' : '1'
 
     const { controlRecord } = await import('@/api/room')
-    const response = await controlRecord({
+    const response = (await controlRecord({
       room_id: String(roomId),
       status: newStatus,
-    })
+    })) as unknown as RecordResponse
 
     if (response.code === 0) {
       recordStatus.value = newStatus

@@ -8,82 +8,15 @@
         class="preview-tabs"
         :tab-bar-style="{ margin: 0 }"
       >
-        <a-tab-pane key="preview" tab="推流预览" />
         <a-tab-pane key="message" tab="房间消息" />
         <a-tab-pane key="audience" tab="观众" />
+        <a-tab-pane key="preview" tab="推流预览" />
       </a-tabs>
     </div>
 
     <!-- 推流预览内容 -->
     <div class="sider-content">
       <a-tabs v-model:active-key="activeTab" :render-tab-bar="() => null" class="hidden-tabs">
-        <a-tab-pane key="preview">
-          <!-- 当前直播推流画面 -->
-          <div class="preview-section">
-            <h4 class="section-subtitle">当前直播推流画面</h4>
-            <div class="preview-video">
-              <a-empty
-                v-if="!isStreaming"
-                :image="Empty.PRESENTED_IMAGE_SIMPLE"
-                description="未开始直播"
-                :image-style="{ height: '48px' }"
-              />
-              <div v-else class="streaming-placeholder"></div>
-            </div>
-          </div>
-
-          <!-- 当前直播推流音频 -->
-          <div class="preview-section">
-            <h4 class="section-subtitle">当前直播推流音频</h4>
-            <div class="audio-section">
-              <div class="audio-header">
-                <p class="audio-status">{{ audioStatusText }}</p>
-                <a-switch
-                  v-model:checked="isSoundLevelMonitoring"
-                  size="large"
-                  @change="handleSoundLevelToggle"
-                >
-                  <template #checkedChildren>开启</template>
-                  <template #unCheckedChildren>关闭</template>
-                </a-switch>
-              </div>
-              <!-- 音频电平表 -->
-              <div class="audio-meter">
-                <div
-                  v-for="(level, index) in soundLevels"
-                  :key="index"
-                  class="audio-bar"
-                  :class="getBarClass(level)"
-                  :style="{ height: `${level}%` }"
-                ></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 扬声器 -->
-          <div class="preview-section">
-            <h4 class="section-subtitle">扬声器</h4>
-            <div class="speaker-section">
-              <div class="speaker-header">
-                <a-space>
-                  <div class="flex items-center gap-2">
-                    <SoundOutlined class="white-icon" />
-                    <span class="text-white">扩音器</span>
-                  </div>
-                </a-space>
-              </div>
-              <a-slider
-                :value="props.volume"
-                :min="0"
-                :max="100"
-                :tooltip-formatter="(val: number) => `${val}%`"
-                class="volume-slider"
-                @update:value="(val: number) => emit('update:volume', val)"
-              />
-            </div>
-          </div>
-        </a-tab-pane>
-
         <!-- 房间消息内容 -->
         <a-tab-pane key="message" class="message-tab-pane">
           <div class="message-section">
@@ -187,6 +120,72 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </a-tab-pane>
+        <a-tab-pane key="preview">
+          <!-- 当前直播推流画面 -->
+          <div v-if="false" class="preview-section">
+            <h4 class="section-subtitle">当前直播推流画面</h4>
+            <div class="preview-video">
+              <a-empty
+                v-if="!isStreaming"
+                :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                description="未开始直播"
+                :image-style="{ height: '48px' }"
+              />
+              <div v-else class="streaming-placeholder"></div>
+            </div>
+          </div>
+
+          <!-- 当前直播推流音频 -->
+          <div class="preview-section">
+            <h4 class="section-subtitle">当前直播推流音频</h4>
+            <div class="audio-section">
+              <div class="audio-header">
+                <p class="audio-status">{{ audioStatusText }}</p>
+                <a-switch
+                  v-model:checked="isSoundLevelMonitoring"
+                  size="large"
+                  @change="handleSoundLevelToggle"
+                >
+                  <template #checkedChildren>开启</template>
+                  <template #unCheckedChildren>关闭</template>
+                </a-switch>
+              </div>
+              <!-- 音频电平表 -->
+              <div class="audio-meter">
+                <div
+                  v-for="(level, index) in soundLevels"
+                  :key="index"
+                  class="audio-bar"
+                  :class="getBarClass(level)"
+                  :style="{ height: `${level}%` }"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 扬声器 -->
+          <div class="preview-section">
+            <h4 class="section-subtitle">扬声器</h4>
+            <div class="speaker-section">
+              <div class="speaker-header">
+                <a-space>
+                  <div class="flex items-center gap-2">
+                    <SoundOutlined class="white-icon" />
+                    <span class="text-white">扩音器</span>
+                  </div>
+                </a-space>
+              </div>
+              <a-slider
+                :value="props.volume"
+                :min="0"
+                :max="100"
+                :tooltip-formatter="(val: number) => `${val}%`"
+                class="volume-slider"
+                @update:value="(val: number) => emit('update:volume', val)"
+              />
             </div>
           </div>
         </a-tab-pane>

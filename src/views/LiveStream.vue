@@ -252,6 +252,7 @@ const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
 const recordStatus = ref<'1' | '2'>('2') // 1=开启录制, 2=关闭录制
+const lastStreamingClickTime = ref(0) // 记录上次点击开始直播的时间，用于防抖
 
 // 监听音量变化，控制播放音量
 watch(volume, (newVolume: number) => {
@@ -664,6 +665,39 @@ const handleLoginSuccess = () => {
         roomStore.clearRoomInfo()
       }
     })
+
+    // 推流状态监听
+    zg.on(
+      'publisherStateUpdate',
+      (result: { state: string; streamID: string; errorCode: number }) => {
+        if (result.state === 'PUBLISHING' && result.streamID === currentStreamID) {
+          // 推流成功，设置 isStreaming 为 true
+          isStreaming.value = true
+          streamStats.value = {
+            resolution: '1280x720',
+            frameRate: 30,
+            bitrate: '2500',
+          }
+          message.success('推流成功，直播已开始')
+        } else if (result.state === 'NO_PUBLISH' && result.streamID === currentStreamID) {
+          // 推流失败或停止
+          if (isStreaming.value) {
+            message.error('推流失败，请重试')
+            // 清理资源
+            if (localStream) {
+              try {
+                zg.destroyStream(localStream)
+                localStream = null
+                currentStreamID = ''
+              } catch {
+                // 静默处理错误
+              }
+            }
+            isStreaming.value = false
+          }
+        }
+      }
+    )
   }
 }
 
@@ -684,6 +718,13 @@ const handleLogout = () => {
 
 const toggleStreaming = async () => {
   if (!checkLogin()) {
+    return
+  }
+
+  // 防抖：如果距离上次点击开始直播不足3秒，则忽略本次点击
+  const now = Date.now()
+  if (!isStreaming.value && now - lastStreamingClickTime.value < 3000) {
+    message.warning('操作过于频繁，请稍后再试')
     return
   }
 
@@ -841,6 +882,9 @@ const toggleStreaming = async () => {
         await applyVirtualBackground(selectedMaterial.value)
       }
 
+      // 更新防抖时间戳
+      lastStreamingClickTime.value = now
+
       // 开始直播后调用 /live/api/stream 接口并发送广播消息
       try {
         const { getStream } = await import('@/api/room')
@@ -870,9 +914,20 @@ const toggleStreaming = async () => {
                   publishAudio: true,
                 })
                 // zg.addPublishCdnUrl(currentStreamID, url)
+                // 注意：isStreaming.value 将在推流成功回调中设置为 true
               } catch {
                 // 静默处理错误
                 message.error(streamResponse.msg || '推流失败')
+                // 推流失败，清理资源
+                if (localStream) {
+                  try {
+                    zg.destroyStream(localStream)
+                    localStream = null
+                    currentStreamID = ''
+                  } catch {
+                    // 静默处理错误
+                  }
+                }
               }
             }
           }
@@ -888,17 +943,21 @@ const toggleStreaming = async () => {
               publishVideo: true,
               publishAudio: true,
             })
+            // 注意：isStreaming.value 将在推流成功回调中设置为 true
           }
         } catch (error) {
           console.error('备用推流失败:', error)
+          // 推流失败，清理资源
+          if (localStream) {
+            try {
+              zg.destroyStream(localStream)
+              localStream = null
+              currentStreamID = ''
+            } catch {
+              // 静默处理错误
+            }
+          }
         }
-      }
-
-      isStreaming.value = true
-      streamStats.value = {
-        resolution: '1280x720',
-        frameRate: 30,
-        bitrate: '2500',
       }
     } catch {
       // 静默处理错误

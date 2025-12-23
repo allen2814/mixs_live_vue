@@ -673,11 +673,6 @@ const handleLoginSuccess = () => {
         if (result.state === 'PUBLISHING' && result.streamID === currentStreamID) {
           // 推流成功，设置 isStreaming 为 true
           isStreaming.value = true
-          streamStats.value = {
-            resolution: '1280x720',
-            frameRate: 30,
-            bitrate: '2500',
-          }
           message.success('推流成功，直播已开始')
         } else if (result.state === 'NO_PUBLISH' && result.streamID === currentStreamID) {
           // 推流失败或停止
@@ -694,10 +689,42 @@ const handleLoginSuccess = () => {
               }
             }
             isStreaming.value = false
+            // 清空统计数据
+            streamStats.value = {
+              resolution: '',
+              frameRate: 0,
+              bitrate: '0',
+            }
           }
         }
       }
     )
+
+    // 推流质量更新监听
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    zg.on('publisherQualityUpdate', (streamID: string, quality: any) => {
+      // 只处理当前推流的统计数据
+      if (streamID === currentStreamID && quality) {
+        // 从质量数据中提取分辨率、帧率和码率
+        const vWidth = quality.vWidth || quality.width || 0
+        const vHeight = quality.vHeight || quality.height || 0
+        const vFps = quality.vFps || quality.vTransFPS || quality.frameRate || 0
+        // 优先使用实际编码码率，如果没有则使用目标码率（需要从bps转换为kbps）
+        const vBitrate = quality.VEncBitrate || quality.vBitrate || 0
+        const vTargetRate = quality.vTargetRate || 0
+        // 如果实际码率为0或很小，使用目标码率（单位是bps，需要转换为kbps）
+        const bitrate = vBitrate > 0 ? Math.round(vBitrate) : Math.round(vTargetRate / 1000)
+
+        // 更新统计数据
+        if (vWidth > 0 && vHeight > 0) {
+          streamStats.value = {
+            resolution: `${vWidth}x${vHeight}`,
+            frameRate: Math.round(vFps),
+            bitrate: String(bitrate),
+          }
+        }
+      }
+    })
   }
 }
 

@@ -22,12 +22,12 @@
         <!-- ID和分辨率 -->
         <div class="header-info">
           <a-space size="small">
-            <span class="info-text">[ID:{{ roomStore.roomID || '-' }}]</span>
-            <a-button type="text" size="small" class="icon-btn">
+            <span class="info-text">[ 房间ID：{{ roomStore.roomID || '-' }} ]</span>
+            <!-- <a-button type="text" size="small" class="icon-btn">
               <template #icon>
                 <ReloadOutlined />
               </template>
-            </a-button>
+            </a-button> -->
             <a-tag class="resolution-tag-header">{{ currentResolution }}</a-tag>
           </a-space>
         </div>

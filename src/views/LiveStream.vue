@@ -826,6 +826,30 @@ const toggleStreaming = async () => {
       // 静默处理错误
     }
 
+    // 如果正在录制，自动停止录制
+    if (recordStatus.value === '1') {
+      try {
+        const roomId = roomStore.roomID
+        if (roomId && currentStreamID) {
+          const { controlRecord } = await import('@/api/room')
+          const response = (await controlRecord({
+            room_id: String(roomId),
+            status: '2', // 关闭录制
+            stream_id: currentStreamID,
+          })) as unknown as RecordResponse
+
+          if (response.code === 0) {
+            recordStatus.value = '2'
+            message.success('录制已自动停止')
+          } else {
+            console.error('自动停止录制失败:', response.msg)
+          }
+        }
+      } catch (error) {
+        console.error('自动停止录制失败:', error)
+      }
+    }
+
     isStreaming.value = false
     streamStats.value = {
       resolution: '',

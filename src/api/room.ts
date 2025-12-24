@@ -109,6 +109,7 @@ export const updateUserStatus = (params: UpdateUserStatusParams) => {
 export interface RecordParams {
   room_id: string
   status: '1' | '2' // 1=开启录制, 2=关闭录制
+  stream_id: string
 }
 
 // 录制响应

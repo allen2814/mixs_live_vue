@@ -129,6 +129,7 @@
           <a-space size="middle">
             <a-button
               type="default"
+              :disabled="!isStreaming"
               :class="['control-btn', 'record-btn', { 'record-btn-active': recordStatus === '1' }]"
               @click="handleRecordClick"
             >
@@ -605,6 +606,7 @@ const handleRecordClick = async () => {
     const response = (await controlRecord({
       room_id: String(roomId),
       status: newStatus,
+      stream_id: currentStreamID,
     })) as unknown as RecordResponse
 
     if (response.code === 0) {

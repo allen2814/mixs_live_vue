@@ -14,7 +14,7 @@ export interface LoginBySmsParams {
 
 // 发送验证码
 export interface SendSmsParams {
-  phone: string
+  phones: string[]
 }
 
 // 登录响应
@@ -51,5 +51,5 @@ export const loginBySms = (params: LoginBySmsParams) => {
 
 // 发送验证码
 export const sendSmsCode = (params: SendSmsParams) => {
-  return request.post<{ code: number; message: string; data?: any }>('/live/api/send-sms', params)
+  return request.post<{ code: number; message: string; data?: any }>('/aliSms/sendSms', params)
 }

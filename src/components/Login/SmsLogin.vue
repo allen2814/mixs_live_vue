@@ -86,7 +86,7 @@ const handleSendCode = async () => {
 
   sendingCode.value = true
   try {
-    await sendSmsCode({ phone: formData.value.phone })
+    await sendSmsCode({ phones: [formData.value.phone] })
     message.success('验证码已发送')
     // 开始倒计时
     countdown.value = 60

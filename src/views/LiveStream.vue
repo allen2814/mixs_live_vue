@@ -127,6 +127,11 @@
             </a-button>
           </a-space>
           <a-space size="middle">
+            <a-button type="default" class="control-btn" @click="handleLeaveRoom">
+              <div class="flex items-center gap-2">
+                <span>离开直播间</span>
+              </div>
+            </a-button>
             <a-button
               type="default"
               :disabled="!isStreaming"
@@ -156,7 +161,7 @@
               class="control-btn stream-btn"
               @click="toggleStreaming"
             >
-              {{ isStreaming ? '结束直播' : '开始直播' }}
+              {{ isStreaming ? '暂停直播' : '开始直播' }}
             </a-button>
           </a-space>
         </div>
@@ -586,6 +591,20 @@ const handleBeautyModalClick = () => {
   showBeautyModal()
 }
 
+// 处理离开直播间
+const handleLeaveRoom = () => {
+  Modal.confirm({
+    title: '确认离开',
+    content: '是否确认退出直播间？退出后无法重新进入此直播间',
+    okText: '确定',
+    cancelText: '取消',
+    async onOk() {
+      await cleanupResources()
+      router.push('/')
+    },
+  })
+}
+
 // 处理录制按钮点击
 const handleRecordClick = async () => {
   if (!checkLogin()) {
@@ -764,6 +783,30 @@ const toggleStreaming = async () => {
   }
 
   if (isStreaming.value) {
+    // 如果正在录制，先停止录制（需要在停止推流之前，因为停止录制需要streamID）
+    if (recordStatus.value === '1') {
+      try {
+        const roomId = roomStore.roomID
+        if (roomId && currentStreamID) {
+          const { controlRecord } = await import('@/api/room')
+          const response = (await controlRecord({
+            room_id: String(roomId),
+            status: '2', // 关闭录制
+            stream_id: currentStreamID,
+          })) as unknown as RecordResponse
+
+          if (response.code === 0) {
+            recordStatus.value = '2'
+            message.success('录制已自动停止')
+          } else {
+            console.error('自动停止录制失败:', response.msg)
+          }
+        }
+      } catch (error) {
+        console.error('自动停止录制失败:', error)
+      }
+    }
+
     // 停止屏幕共享推流（如果存在）
     if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
       try {
@@ -824,30 +867,6 @@ const toggleStreaming = async () => {
       }
     } catch {
       // 静默处理错误
-    }
-
-    // 如果正在录制，自动停止录制
-    if (recordStatus.value === '1') {
-      try {
-        const roomId = roomStore.roomID
-        if (roomId && currentStreamID) {
-          const { controlRecord } = await import('@/api/room')
-          const response = (await controlRecord({
-            room_id: String(roomId),
-            status: '2', // 关闭录制
-            stream_id: currentStreamID,
-          })) as unknown as RecordResponse
-
-          if (response.code === 0) {
-            recordStatus.value = '2'
-            message.success('录制已自动停止')
-          } else {
-            console.error('自动停止录制失败:', response.msg)
-          }
-        }
-      } catch (error) {
-        console.error('自动停止录制失败:', error)
-      }
     }
 
     isStreaming.value = false
@@ -1075,14 +1094,58 @@ const cleanupResources = async () => {
   roomStore.clearRoomInfo()
 }
 
+// 清理推流资源的同步函数（用于页面关闭时）
+const cleanupStreamingSync = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  if (!zg) {
+    return
+  }
+
+  try {
+    // 停止主推流
+    if (localStream && currentStreamID) {
+      zg.stopPublishingStream(currentStreamID)
+      zg.destroyStream(localStream)
+    }
+    // 停止屏幕共享
+    if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
+      zg.stopPublishingStream(screenStreamID.value)
+      zg.destroyStream(screenStream.value)
+    }
+    // 退出直播间
+    const roomID = roomStore.roomID
+    if (roomID) {
+      zg.logoutRoom(roomID).catch(() => {
+        // 忽略错误
+      })
+    }
+  } catch {
+    // 静默处理错误
+  }
+}
+
 // 浏览器刷新/关闭时的处理
 const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+  // 如果正在推流，立即停止推流并清理资源
+  if (isStreaming.value || localStream) {
+    cleanupStreamingSync()
+  }
+
   // 如果已经登录直播间，显示确认提示
   if (roomStore.isLoggedIn) {
     // 现代浏览器要求设置 returnValue 来显示确认对话框
     event.preventDefault()
-    event.returnValue = '离开直播间将断开连接，确定要离开吗？'
+    event.returnValue = '是否确认退出直播间？退出后无法重新进入此直播间'
     return event.returnValue
+  }
+}
+
+// 页面卸载时的处理（作为备用保障）
+const handleUnload = () => {
+  // 如果正在推流，立即停止推流并清理资源
+  if (isStreaming.value || localStream) {
+    cleanupStreamingSync()
   }
 }
 
@@ -1092,7 +1155,7 @@ onBeforeRouteLeave((_to, _from, next) => {
   if (roomStore.isLoggedIn) {
     Modal.confirm({
       title: '确认离开',
-      content: '离开直播间将断开连接，确定要离开吗？',
+      content: '是否确认退出直播间？退出后无法重新进入此直播间',
       okText: '确定',
       cancelText: '取消',
       async onOk() {
@@ -1157,8 +1220,9 @@ onMounted(async () => {
   updateTime()
   timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
 
-  // 添加浏览器刷新/关闭时的提示
+  // 添加浏览器刷新/关闭时的事件监听
   window.addEventListener('beforeunload', handleBeforeUnload)
+  window.addEventListener('unload', handleUnload)
 
   // 创建一个全局函数，供SettingsModal调用以更新分辨率显示
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1240,6 +1304,7 @@ const autoLoginRoom = async (roomID: string, userID: string, token: string, user
 onUnmounted(() => {
   // 移除浏览器刷新/关闭时的事件监听器
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  window.removeEventListener('unload', handleUnload)
 
   if (timeInterval) {
     clearInterval(timeInterval)

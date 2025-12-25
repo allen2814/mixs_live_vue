@@ -15,7 +15,10 @@
             type="text"
             block
             class="material-btn"
-            :disabled="item.key === 'settings' && isStreaming"
+            :disabled="
+              (item.key === 'settings' && isStreaming) ||
+              ['text', 'media', 'image'].includes(item.key)
+            "
             @click="handleMaterialClick(item.key)"
           >
             <div class="material-btn-content">

@@ -70,14 +70,17 @@
               </div>
               <div class="settings-form-item">
                 <label class="settings-label">视频码率 (kbps)</label>
-                <a-input-number
+                <a-select
                   v-model:value="videoSettings.bitrate"
-                  :min="300"
-                  :max="10000"
-                  :step="100"
+                  class="settings-select"
                   style="width: 100%"
                   @change="handleVideoSettingChange('bitrate', $event)"
-                />
+                >
+                  <a-select-option :value="1000">1000</a-select-option>
+                  <a-select-option :value="1500">1500</a-select-option>
+                  <a-select-option :value="2000">2000</a-select-option>
+                  <a-select-option :value="3000">3000</a-select-option>
+                </a-select>
               </div>
               <div class="settings-form-item">
                 <div class="settings-switch-item">
@@ -277,10 +280,12 @@ const handleVideoSettingChange = (setting: string, value: any) => {
       case 'bitrate': {
         // 分辨率、帧率、码率需要重新创建流才能生效
         // 这里只保存设置，实际应用需要在 LiveStream 组件中重新创建流
+        // 确保码率是数字类型
+        const processedValue = setting === 'bitrate' ? Number(value) : value
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updatedSettings = {
           ...videoSettings.value,
-          [setting]: value,
+          [setting]: processedValue,
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentVideoSettings = updatedSettings

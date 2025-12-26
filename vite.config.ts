@@ -38,11 +38,22 @@ export default defineConfig({
       '.easyipx.zuidie.net', // 允许所有 easyipx.zuidie.net 的子域名
     ],
     proxy: {
+      // '/api': {
+      //   target: 'http://devdistapi.mixs.cn',
+      // target: 'http://121.40.198.105:10019',
+      //   changeOrigin: true,
+      //   rewrite: path => path.replace(/^\/api/, ''),
+      // },
       '/api': {
-        target: 'http://devdistapi.mixs.cn',
+        target: 'http://121.40.198.105:10018',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/api/, ''),
       },
+      // '/api': {
+      //   target: 'http://api.easyipx.zuidie.net',
+      //   changeOrigin: true,
+      //   rewrite: path => path.replace(/^\/api/, ''),
+      // },
     },
   },
 })

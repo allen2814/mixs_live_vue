@@ -123,3 +123,20 @@ export interface RecordResponse {
 export const controlRecord = (params: RecordParams) => {
   return request.post<RecordResponse>('/live/api/record', params)
 }
+
+// 关闭房间请求参数
+export interface CloseRoomParams {
+  room_id: string | number
+}
+
+// 关闭房间响应
+export interface CloseRoomResponse {
+  code: number
+  data: any
+  msg: string
+}
+
+// 关闭房间
+export const closeRoom = (params: CloseRoomParams) => {
+  return request.post<CloseRoomResponse>('/live/api/close', params)
+}

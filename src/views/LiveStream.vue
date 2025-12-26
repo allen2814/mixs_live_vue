@@ -1361,6 +1361,26 @@ const cleanupResources = async () => {
         }
       }
 
+      // 发送离开房间的广播消息
+      try {
+        const messageJson = {
+          event: 'leave_room',
+          room_id: String(roomID),
+        }
+        const messageJsonString = JSON.stringify(messageJson)
+        await zg.sendBroadcastMessage(roomID, messageJsonString)
+      } catch {
+        // 静默处理错误
+      }
+
+      // 调用关闭房间接口
+      try {
+        const { closeRoom } = await import('@/api/room')
+        await closeRoom({ room_id: roomID })
+      } catch {
+        // 静默处理错误
+      }
+
       // 退出直播间
       try {
         await zg.logoutRoom(roomID)

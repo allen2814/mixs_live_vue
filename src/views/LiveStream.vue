@@ -550,19 +550,7 @@ const handleScreenShare = async () => {
             try {
               await localStream.startCaptureScreen()
             } catch (screenError) {
-              // 如果无参数调用失败，可能需要创建屏幕流配置
-              // 安全地提取错误信息，避免循环引用问题
-              try {
-                if (screenError instanceof Error) {
-                  screenErrorMessage = screenError.message || screenError.toString()
-                } else if (typeof screenError === 'string') {
-                  screenErrorMessage = screenError
-                } else {
-                  screenErrorMessage = String(screenError)
-                }
-              } catch {
-                screenErrorMessage = '无法解析错误信息'
-              }
+              console.error('screenError', screenError)
               // 从设置中读取视频配置
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               const currentVideoSettings = (window as any).currentVideoSettings || {

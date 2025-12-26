@@ -300,8 +300,7 @@ const currentResolution = ref('480x640')
 
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const screenStream = ref<any>(null)
-const screenStreamID = ref<string>('')
+const screenStream = ref<any>(null) // 仅用于未推流时的预览
 const isScreenSharing = ref(false)
 
 // Material 类型从 MaterialSidebar 导入，这里不再重复定义
@@ -465,91 +464,292 @@ const handleScreenShare = async () => {
     }
 
     if (isScreenSharing.value) {
-      // 停止屏幕共享
-      if (screenStream.value && screenStreamID.value) {
-        zg.stopPublishingStream(screenStreamID.value)
-        zg.destroyStream(screenStream.value)
-        screenStream.value = null
-        screenStreamID.value = ''
-      }
-      // 清理预览区域
-      const videoElement = document.querySelector('.video-preview') as HTMLElement
-      if (videoElement) {
-        videoElement.innerHTML = '<div class="video-placeholder"><span>直播预览区域</span></div>'
-      }
-      isScreenSharing.value = false
-    } else {
-      // 开始屏幕共享
-      const config = {
-        videoBitrate: {
-          bitrate: 3000,
-          startBitrate: 'target',
-        },
-        screen: {
-          audio: true,
-          video: {
-            frameRate: 20,
-            width: 1920,
-            height: 1080,
-            quality: 4,
-          },
-        },
-      }
-
-      // 创建屏幕流
-      screenStream.value = await zg.createZegoStream(config)
-
-      // 开始推流
-      screenStreamID.value = 'screen_' + Date.now()
-      zg.startPublishingStream(screenStreamID.value, screenStream.value, {
-        videoCodec: 'H264',
-        publishVideo: true,
-        publishAudio: true,
-      })
-
-      // 在预览区域显示屏幕流
-      const videoElement = document.querySelector('.video-preview') as HTMLElement
-      if (videoElement && screenStream.value) {
-        // 清空预览区域
-        videoElement.innerHTML = ''
-        const videoContainer = document.createElement('div')
-        videoContainer.id = 'localVideo'
-        videoContainer.style.width = '100%'
-        videoContainer.style.height = '100%'
-        videoElement.appendChild(videoContainer)
-
-        // 使用 ZEGO SDK 的 playVideo 方法播放屏幕流
-        if (screenStream.value.playVideo) {
-          screenStream.value.playVideo(videoContainer, {
-            mirror: false,
-            objectFit: 'contain',
-          })
-        } else {
-          // 降级方案：直接使用 video 元素
-          const video = document.createElement('video')
-          video.autoplay = true
-          video.playsInline = true
-          video.style.width = '100%'
-          video.style.height = '100%'
-          video.style.objectFit = 'contain'
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          video.srcObject = (screenStream.value as any).getMediaStream?.() || screenStream.value
-          videoContainer.appendChild(video)
+      // 停止屏幕共享，切换回摄像头
+      if (isStreaming.value && localStream && currentStreamID) {
+        try {
+          // 停止屏幕视频采集
+          if (localStream.stopCaptureScreen) {
+            await localStream.stopCaptureScreen()
+          }
+          // 重新启用摄像头视频采集
+          if (localStream.startCaptureCamera) {
+            await localStream.startCaptureCamera()
+          }
+          // 使用 updatePublishingStream 更新推流，确保拉流端能接收到摄像头视频
+          if (zg.updatePublishingStream) {
+            await zg.updatePublishingStream(currentStreamID, localStream)
+          }
+          // 确保视频发布开启
+          zg.mutePublishVideo(currentStreamID, false)
+        } catch (error) {
+          // 安全地提取错误信息，避免循环引用问题
+          let errorMessage = '未知错误'
+          try {
+            if (error instanceof Error) {
+              errorMessage = error.message || error.toString()
+            } else if (typeof error === 'string') {
+              errorMessage = error
+            } else {
+              errorMessage = String(error)
+            }
+          } catch {
+            errorMessage = '无法解析错误信息'
+          }
+          console.error('切换回摄像头失败:', errorMessage)
+          message.error('切换回摄像头失败，请重试')
         }
       }
 
-      isScreenSharing.value = true
+      // 更新预览区域显示摄像头流
+      if (isStreaming.value && localStream) {
+        const videoElement = document.querySelector('.video-preview') as HTMLElement
+        if (videoElement && localStream) {
+          videoElement.innerHTML = ''
+          const videoContainer = document.createElement('div')
+          videoContainer.id = 'localVideo'
+          videoContainer.style.width = '100%'
+          videoContainer.style.height = '100%'
+          videoElement.appendChild(videoContainer)
 
-      // 添加到素材列表
-      const newMaterial: Material = {
-        id: Date.now().toString(),
-        name: '屏幕共享',
-        type: 'screen',
+          if (localStream.playVideo) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const currentVideoSettings = (window as any).currentVideoSettings || {}
+            localStream.playVideo(videoContainer, {
+              mirror: currentVideoSettings.mirror !== false,
+              objectFit: 'contain',
+            })
+          }
+        }
+      } else {
+        // 清理预览区域
+        const videoElement = document.querySelector('.video-preview') as HTMLElement
+        if (videoElement) {
+          videoElement.innerHTML = '<div class="video-placeholder"><span>直播预览区域</span></div>'
+        }
       }
-      materialList.value.push(newMaterial)
+
+      isScreenSharing.value = false
+      message.success('已切换回摄像头')
+    } else {
+      // 开始屏幕共享
+      if (isStreaming.value && localStream && currentStreamID) {
+        // 如果正在推流，直接在 localStream 上开始屏幕采集
+        try {
+          // 先停止摄像头视频采集
+          if (localStream.stopCaptureCamera) {
+            await localStream.stopCaptureCamera()
+          }
+
+          // 在 zegoLocalStream 上调用 startCaptureScreen 开始屏幕采集
+          // 此时 zegoLocalStream 有三个流状态：
+          // 1. 采集流：屏幕共享流（新）
+          // 2. 推流：摄像头流（旧的，需要更新）
+          // 3. 加工流：前处理（不涉及）
+          if (localStream.startCaptureScreen) {
+            // startCaptureScreen 可能需要配置参数，先尝试无参数调用
+            try {
+              await localStream.startCaptureScreen()
+            } catch (screenError) {
+              // 如果无参数调用失败，可能需要创建屏幕流配置
+              // 安全地提取错误信息，避免循环引用问题
+              try {
+                if (screenError instanceof Error) {
+                  screenErrorMessage = screenError.message || screenError.toString()
+                } else if (typeof screenError === 'string') {
+                  screenErrorMessage = screenError
+                } else {
+                  screenErrorMessage = String(screenError)
+                }
+              } catch {
+                screenErrorMessage = '无法解析错误信息'
+              }
+              // 从设置中读取视频配置
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const currentVideoSettings = (window as any).currentVideoSettings || {
+                resolution: '1920x1080',
+                frameRate: '20',
+                bitrate: 1000,
+              }
+              // 解析分辨率
+              const [width, height] = currentVideoSettings.resolution
+                ? currentVideoSettings.resolution.split('x').map(Number)
+                : [1920, 1080]
+              const frameRate = Number(currentVideoSettings.frameRate) || 20
+              const bitrate = currentVideoSettings.bitrate || 1000
+              // 创建屏幕流配置
+              const screenConfig = {
+                videoBitrate: {
+                  bitrate: bitrate,
+                  startBitrate: 'target',
+                },
+                screen: {
+                  audio: false, // 不使用屏幕音频，保持使用当前音频
+                  video: {
+                    frameRate: frameRate,
+                    width: width,
+                    height: height,
+                    quality: 4,
+                  },
+                },
+              }
+              // 创建屏幕流
+              const tempScreenStream = await zg.createZegoStream(screenConfig)
+              // 使用屏幕流调用 startCaptureScreen
+              await localStream.startCaptureScreen(tempScreenStream)
+              // 保存屏幕流引用以便后续清理
+              screenStream.value = tempScreenStream
+            }
+          } else {
+            throw new Error('startCaptureScreen 方法不可用')
+          }
+
+          // 调用 updatePublishingStream 更新推流，把采集流（屏幕共享）更新到推流中
+          // 用户画面感知应该是闪一下，摄像头切到屏幕共享了
+          if (zg.updatePublishingStream) {
+            await zg.updatePublishingStream(localStream, 0)
+          } else {
+            console.warn('updatePublishingStream 方法不可用，尝试使用其他方法更新推流')
+            // 降级方案：先静音再取消静音，触发推流更新
+            zg.mutePublishVideo(currentStreamID, true)
+            await new Promise(resolve => setTimeout(resolve, 100))
+            zg.mutePublishVideo(currentStreamID, false)
+          }
+
+          // 确保视频发布开启
+          // zg.mutePublishVideo(currentStreamID, false)
+          // // 确保音频发布开启（保持当前音频）
+          // zg.mutePublishAudio(currentStreamID, false)
+
+          // 更新预览区域显示屏幕流（使用 localStream，因为屏幕采集已经附加到它上面）
+          const videoElement = document.querySelector('.video-preview') as HTMLElement
+          if (videoElement && localStream) {
+            videoElement.innerHTML = ''
+            const videoContainer = document.createElement('div')
+            videoContainer.id = 'localVideo'
+            videoContainer.style.width = '100%'
+            videoContainer.style.height = '100%'
+            videoElement.appendChild(videoContainer)
+
+            // 使用 ZEGO SDK 的 playVideo 方法播放流（此时已经是屏幕共享流）
+            if (localStream.playVideo) {
+              localStream.playVideo(videoContainer, {
+                mirror: false,
+                objectFit: 'contain',
+              })
+            }
+          }
+
+          isScreenSharing.value = true
+          message.success('已切换到屏幕共享')
+        } catch (error) {
+          // 安全地提取错误信息，避免循环引用问题
+          console.error('屏幕共享操作失败:', error)
+          // 如果失败，尝试恢复摄像头
+          try {
+            if (localStream && localStream.startCaptureCamera) {
+              await localStream.startCaptureCamera()
+            }
+          } catch (recoverError) {
+            // 安全地提取错误信息，避免循环引用问题
+            let recoverErrorMessage = '未知错误'
+            try {
+              if (recoverError instanceof Error) {
+                recoverErrorMessage = recoverError.message || recoverError.toString()
+              } else if (typeof recoverError === 'string') {
+                recoverErrorMessage = recoverError
+              } else {
+                recoverErrorMessage = String(recoverError)
+              }
+            } catch {
+              recoverErrorMessage = '无法解析错误信息'
+            }
+            console.error('恢复摄像头失败:', recoverErrorMessage)
+          }
+        }
+      } else {
+        // 如果未在推流，创建屏幕流但不推流（仅预览）
+        // 从设置中读取视频配置
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const currentVideoSettings = (window as any).currentVideoSettings || {
+          resolution: '1920x1080',
+          frameRate: '20',
+          bitrate: 1000,
+        }
+        // 解析分辨率
+        const [width, height] = currentVideoSettings.resolution
+          ? currentVideoSettings.resolution.split('x').map(Number)
+          : [1920, 1080]
+        const frameRate = Number(currentVideoSettings.frameRate) || 20
+        const bitrate = currentVideoSettings.bitrate || 1000
+        const config = {
+          videoBitrate: {
+            bitrate: bitrate,
+            startBitrate: 'target',
+          },
+          screen: {
+            audio: true,
+            video: {
+              frameRate: frameRate,
+              width: width,
+              height: height,
+              quality: 4,
+            },
+          },
+        }
+
+        // 创建屏幕流
+        screenStream.value = await zg.createZegoStream(config)
+
+        // 在预览区域显示屏幕流
+        const videoElement = document.querySelector('.video-preview') as HTMLElement
+        if (videoElement && screenStream.value) {
+          // 清空预览区域
+          videoElement.innerHTML = ''
+          const videoContainer = document.createElement('div')
+          videoContainer.id = 'localVideo'
+          videoContainer.style.width = '100%'
+          videoContainer.style.height = '100%'
+          videoElement.appendChild(videoContainer)
+
+          // 使用 ZEGO SDK 的 playVideo 方法播放屏幕流
+          if (screenStream.value.playVideo) {
+            screenStream.value.playVideo(videoContainer, {
+              mirror: false,
+              objectFit: 'contain',
+            })
+          } else {
+            // 降级方案：直接使用 video 元素
+            const video = document.createElement('video')
+            video.autoplay = true
+            video.playsInline = true
+            video.style.width = '100%'
+            video.style.height = '100%'
+            video.style.objectFit = 'contain'
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            video.srcObject = (screenStream.value as any).getMediaStream?.() || screenStream.value
+            videoContainer.appendChild(video)
+          }
+        }
+
+        isScreenSharing.value = true
+      }
     }
-  } catch {
-    // 静默处理错误
+  } catch (error) {
+    // 安全地提取错误信息，避免循环引用问题
+    let errorMessage = '未知错误'
+    try {
+      if (error instanceof Error) {
+        errorMessage = error.message || error.toString()
+      } else if (typeof error === 'string') {
+        errorMessage = error
+      } else {
+        errorMessage = String(error)
+      }
+    } catch {
+      errorMessage = '无法解析错误信息'
+    }
+    console.error('屏幕共享操作失败:', errorMessage)
+    message.error('屏幕共享操作失败，请重试')
   }
 }
 
@@ -635,7 +835,20 @@ const handleRecordClick = async () => {
       message.error(response.msg || '操作失败')
     }
   } catch (error) {
-    console.error('录制操作失败:', error)
+    // 安全地提取错误信息，避免循环引用问题
+    let errorMessage = '未知错误'
+    try {
+      if (error instanceof Error) {
+        errorMessage = error.message || error.toString()
+      } else if (typeof error === 'string') {
+        errorMessage = error
+      } else {
+        errorMessage = String(error)
+      }
+    } catch {
+      errorMessage = '无法解析错误信息'
+    }
+    console.error('录制操作失败:', errorMessage)
     message.error('操作失败，请重试')
   }
 }
@@ -751,14 +964,35 @@ const handleLoginSuccess = () => {
 
 const handleLogout = () => {
   // 清理屏幕共享
-  if (isScreenSharing.value && screenStream.value) {
+  if (isScreenSharing.value) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zg = (window as any).zg
-    if (zg && screenStreamID.value) {
-      zg.stopPublishingStream(screenStreamID.value)
-      zg.destroyStream(screenStream.value)
-      screenStream.value = null
-      screenStreamID.value = ''
+    if (zg) {
+      // 如果正在推流，停止屏幕采集并切换回摄像头
+      if (isStreaming.value && localStream && currentStreamID) {
+        try {
+          if (localStream.stopCaptureScreen) {
+            localStream.stopCaptureScreen()
+          }
+          if (localStream.startCaptureCamera) {
+            localStream.startCaptureCamera()
+          }
+          if (zg.updatePublishingStream) {
+            zg.updatePublishingStream(currentStreamID, localStream)
+          }
+        } catch {
+          // 静默处理错误
+        }
+      }
+      // 如果存在预览用的屏幕流，销毁它
+      if (screenStream.value) {
+        try {
+          zg.destroyStream(screenStream.value)
+          screenStream.value = null
+        } catch {
+          // 静默处理错误
+        }
+      }
       isScreenSharing.value = false
     }
   }
@@ -771,7 +1005,7 @@ const toggleStreaming = async () => {
 
   // 防抖：如果距离上次点击开始直播不足3秒，则忽略本次点击
   const now = Date.now()
-  if (!isStreaming.value && now - lastStreamingClickTime.value < 3000) {
+  if (!isStreaming.value && now - lastStreamingClickTime.value < 1000) {
     message.warning('操作过于频繁，请稍后再试')
     return
   }
@@ -803,18 +1037,46 @@ const toggleStreaming = async () => {
           }
         }
       } catch (error) {
-        console.error('自动停止录制失败:', error)
+        // 安全地提取错误信息，避免循环引用问题
+        let errorMessage = '未知错误'
+        try {
+          if (error instanceof Error) {
+            errorMessage = error.message || error.toString()
+          } else if (typeof error === 'string') {
+            errorMessage = error
+          } else {
+            errorMessage = String(error)
+          }
+        } catch {
+          errorMessage = '无法解析错误信息'
+        }
+        console.error('自动停止录制失败:', errorMessage)
       }
     }
 
-    // 停止屏幕共享推流（如果存在）
-    if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
+    // 停止屏幕共享（如果存在）
+    if (isScreenSharing.value && localStream && currentStreamID) {
       try {
-        zg.stopPublishingStream(screenStreamID.value)
+        // 停止屏幕采集并切换回摄像头
+        if (localStream.stopCaptureScreen) {
+          await localStream.stopCaptureScreen()
+        }
+        if (localStream.startCaptureCamera) {
+          await localStream.startCaptureCamera()
+        }
+        if (zg.updatePublishingStream) {
+          await zg.updatePublishingStream(currentStreamID, localStream)
+        }
+        isScreenSharing.value = false
+      } catch {
+        // 静默处理错误
+      }
+    }
+    // 清理预览用的屏幕流（如果存在）
+    if (screenStream.value) {
+      try {
         zg.destroyStream(screenStream.value)
         screenStream.value = null
-        screenStreamID.value = ''
-        isScreenSharing.value = false
       } catch {
         // 静默处理错误
       }
@@ -1018,7 +1280,20 @@ const toggleStreaming = async () => {
             // 注意：isStreaming.value 将在推流成功回调中设置为 true
           }
         } catch (error) {
-          console.error('备用推流失败:', error)
+          // 安全地提取错误信息，避免循环引用问题
+          let errorMessage = '未知错误'
+          try {
+            if (error instanceof Error) {
+              errorMessage = error.message || error.toString()
+            } else if (typeof error === 'string') {
+              errorMessage = error
+            } else {
+              errorMessage = String(error)
+            }
+          } catch {
+            errorMessage = '无法解析错误信息'
+          }
+          console.error('备用推流失败:', errorMessage)
           // 推流失败，清理资源
           if (localStream) {
             try {
@@ -1071,12 +1346,31 @@ const cleanupResources = async () => {
       }
 
       // 停止屏幕共享
-      if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
-        zg.stopPublishingStream(screenStreamID.value)
-        zg.destroyStream(screenStream.value)
-        screenStream.value = null
-        screenStreamID.value = ''
-        isScreenSharing.value = false
+      if (isScreenSharing.value && localStream && currentStreamID) {
+        try {
+          // 停止屏幕采集并切换回摄像头
+          if (localStream.stopCaptureScreen) {
+            await localStream.stopCaptureScreen()
+          }
+          if (localStream.startCaptureCamera) {
+            await localStream.startCaptureCamera()
+          }
+          if (zg.updatePublishingStream) {
+            await zg.updatePublishingStream(currentStreamID, localStream)
+          }
+          isScreenSharing.value = false
+        } catch {
+          // 静默处理错误
+        }
+      }
+      // 清理预览用的屏幕流（如果存在）
+      if (screenStream.value) {
+        try {
+          zg.destroyStream(screenStream.value)
+          screenStream.value = null
+        } catch {
+          // 静默处理错误
+        }
       }
 
       // 退出直播间
@@ -1109,9 +1403,27 @@ const cleanupStreamingSync = () => {
       zg.destroyStream(localStream)
     }
     // 停止屏幕共享
-    if (isScreenSharing.value && screenStream.value && screenStreamID.value) {
-      zg.stopPublishingStream(screenStreamID.value)
-      zg.destroyStream(screenStream.value)
+    if (isScreenSharing.value && localStream && currentStreamID) {
+      try {
+        // 停止屏幕采集并切换回摄像头
+        if (localStream.stopCaptureScreen) {
+          localStream.stopCaptureScreen()
+        }
+        if (localStream.startCaptureCamera) {
+          localStream.startCaptureCamera()
+        }
+      } catch {
+        // 静默处理错误
+      }
+    }
+    // 清理预览用的屏幕流（如果存在）
+    if (screenStream.value) {
+      try {
+        zg.destroyStream(screenStream.value)
+        screenStream.value = null
+      } catch {
+        // 静默处理错误
+      }
     }
     // 退出直播间
     const roomID = roomStore.roomID
@@ -1346,15 +1658,31 @@ onUnmounted(() => {
   }
 
   // 清理屏幕共享
-  if (isScreenSharing.value && screenStream.value) {
+  if (isScreenSharing.value) {
     try {
-      if (zg && screenStreamID.value) {
-        zg.stopPublishingStream(screenStreamID.value)
-        zg.destroyStream(screenStream.value)
-        screenStream.value = null
-        screenStreamID.value = ''
-        isScreenSharing.value = false
+      // 如果正在推流，停止屏幕采集并切换回摄像头
+      if (localStream && currentStreamID) {
+        try {
+          if (localStream.stopCaptureScreen) {
+            localStream.stopCaptureScreen()
+          }
+          if (localStream.startCaptureCamera) {
+            localStream.startCaptureCamera()
+          }
+        } catch {
+          // 静默处理错误
+        }
       }
+      // 清理预览用的屏幕流（如果存在）
+      if (screenStream.value) {
+        try {
+          zg.destroyStream(screenStream.value)
+          screenStream.value = null
+        } catch {
+          // 静默处理错误
+        }
+      }
+      isScreenSharing.value = false
     } catch {
       // 静默处理错误
     }

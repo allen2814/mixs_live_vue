@@ -118,7 +118,7 @@
 
         <!-- 场景和功能按钮 -->
         <div class="control-bar">
-          <a-space size="middle">
+          <a-space v-if="false" size="middle">
             <a-button type="default" class="control-btn"> 场景 </a-button>
             <a-button type="default" class="control-btn icon-only">
               <template #icon>
@@ -135,13 +135,17 @@
             <a-button
               type="default"
               :disabled="!isStreaming"
-              :class="['control-btn', 'record-btn', { 'record-btn-active': recordStatus === '1' }]"
+              :class="[
+                'control-btn',
+                'record-btn',
+                { 'record-btn-active': recordStatus === RECORD_STATUS.ON },
+              ]"
               @click="handleRecordClick"
             >
               <div class="flex items-center gap-2">
                 <CameraOutlined />
-                <span>{{ recordStatus === '1' ? '正在录制中' : '直播录制' }}</span>
-                <span v-if="recordStatus === '1'" class="record-dot"></span>
+                <span>{{ recordStatus === RECORD_STATUS.ON ? '正在录制中' : '直播录制' }}</span>
+                <span v-if="recordStatus === RECORD_STATUS.ON" class="record-dot"></span>
               </div>
             </a-button>
             <a-button
@@ -159,6 +163,7 @@
               type="primary"
               :danger="isStreaming"
               class="control-btn stream-btn"
+              :disabled="false"
               @click="toggleStreaming"
             >
               {{ isStreaming ? '暂停直播' : '开始直播' }}
@@ -249,6 +254,17 @@ import BeautyEffectModal from '@/components/BeautyEffectModal.vue'
 import MaterialPreviewModal from '@/components/MaterialPreviewModal.vue'
 import SettingsModal from '@/components/SettingsModal.vue'
 import type { RecordResponse } from '@/api'
+import {
+  DEFAULT_VIDEO_SETTINGS,
+  DEFAULT_SCREEN_SETTINGS,
+  RECORD_STATUS,
+  ZEGO_RETRY_CONFIG,
+  RESOLUTION_CHECK_INTERVAL,
+  TIME_UPDATE_INTERVAL,
+  STREAMING_DEBOUNCE_TIME,
+} from './const'
+import { getErrorMessage, formatCurrentTime, isMobileDevice, parseResolution } from './util'
+import './index.css'
 
 const router = useRouter()
 const zegoStore = useZegoStore()
@@ -257,7 +273,7 @@ const userInfoStore = useUserInfoStore()
 const isStreaming = ref(false)
 const volume = ref(50)
 const currentTime = ref('')
-const recordStatus = ref<'1' | '2'>('2') // 1=开启录制, 2=关闭录制
+const recordStatus = ref<'1' | '2'>(RECORD_STATUS.OFF)
 const lastStreamingClickTime = ref(0) // 记录上次点击开始直播的时间，用于防抖
 
 // 监听音量变化，控制播放音量
@@ -296,7 +312,7 @@ const streamStats = ref({
 })
 
 // 当前分辨率显示
-const currentResolution = ref('480x640')
+const currentResolution = ref(DEFAULT_VIDEO_SETTINGS.resolution)
 
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -362,11 +378,7 @@ const initBackgroundModule = async () => {
   }
 
   // 检查是否在移动设备上
-  if (
-    navigator.userAgent.match(/Mobi/i) ||
-    navigator.userAgent.match(/Android/i) ||
-    navigator.userAgent.match(/iPhone/i)
-  ) {
+  if (isMobileDevice()) {
     return
   }
 
@@ -482,19 +494,7 @@ const handleScreenShare = async () => {
           // 确保视频发布开启
           zg.mutePublishVideo(currentStreamID, false)
         } catch (error) {
-          // 安全地提取错误信息，避免循环引用问题
-          let errorMessage = '未知错误'
-          try {
-            if (error instanceof Error) {
-              errorMessage = error.message || error.toString()
-            } else if (typeof error === 'string') {
-              errorMessage = error
-            } else {
-              errorMessage = String(error)
-            }
-          } catch {
-            errorMessage = '无法解析错误信息'
-          }
+          const errorMessage = getErrorMessage(error)
           console.error('切换回摄像头失败:', errorMessage)
           message.error('切换回摄像头失败，请重试')
         }
@@ -553,17 +553,15 @@ const handleScreenShare = async () => {
               console.error('screenError', screenError)
               // 从设置中读取视频配置
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const currentVideoSettings = (window as any).currentVideoSettings || {
-                resolution: '1920x1080',
-                frameRate: '20',
-                bitrate: 1000,
-              }
+              const currentVideoSettings =
+                (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
               // 解析分辨率
               const [width, height] = currentVideoSettings.resolution
-                ? currentVideoSettings.resolution.split('x').map(Number)
-                : [1920, 1080]
-              const frameRate = Number(currentVideoSettings.frameRate) || 20
-              const bitrate = currentVideoSettings.bitrate || 1000
+                ? parseResolution(currentVideoSettings.resolution)
+                : parseResolution(DEFAULT_SCREEN_SETTINGS.resolution)
+              const frameRate =
+                Number(currentVideoSettings.frameRate) || Number(DEFAULT_SCREEN_SETTINGS.frameRate)
+              const bitrate = currentVideoSettings.bitrate || DEFAULT_SCREEN_SETTINGS.bitrate
               // 创建屏幕流配置
               const screenConfig = {
                 videoBitrate: {
@@ -638,19 +636,7 @@ const handleScreenShare = async () => {
               await localStream.startCaptureCamera()
             }
           } catch (recoverError) {
-            // 安全地提取错误信息，避免循环引用问题
-            let recoverErrorMessage = '未知错误'
-            try {
-              if (recoverError instanceof Error) {
-                recoverErrorMessage = recoverError.message || recoverError.toString()
-              } else if (typeof recoverError === 'string') {
-                recoverErrorMessage = recoverError
-              } else {
-                recoverErrorMessage = String(recoverError)
-              }
-            } catch {
-              recoverErrorMessage = '无法解析错误信息'
-            }
+            const recoverErrorMessage = getErrorMessage(recoverError)
             console.error('恢复摄像头失败:', recoverErrorMessage)
           }
         }
@@ -658,17 +644,14 @@ const handleScreenShare = async () => {
         // 如果未在推流，创建屏幕流但不推流（仅预览）
         // 从设置中读取视频配置
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const currentVideoSettings = (window as any).currentVideoSettings || {
-          resolution: '1920x1080',
-          frameRate: '20',
-          bitrate: 1000,
-        }
+        const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
         // 解析分辨率
         const [width, height] = currentVideoSettings.resolution
-          ? currentVideoSettings.resolution.split('x').map(Number)
-          : [1920, 1080]
-        const frameRate = Number(currentVideoSettings.frameRate) || 20
-        const bitrate = currentVideoSettings.bitrate || 1000
+          ? parseResolution(currentVideoSettings.resolution)
+          : parseResolution(DEFAULT_SCREEN_SETTINGS.resolution)
+        const frameRate =
+          Number(currentVideoSettings.frameRate) || Number(DEFAULT_SCREEN_SETTINGS.frameRate)
+        const bitrate = currentVideoSettings.bitrate || DEFAULT_SCREEN_SETTINGS.bitrate
         const config = {
           videoBitrate: {
             bitrate: bitrate,
@@ -723,19 +706,7 @@ const handleScreenShare = async () => {
       }
     }
   } catch (error) {
-    // 安全地提取错误信息，避免循环引用问题
-    let errorMessage = '未知错误'
-    try {
-      if (error instanceof Error) {
-        errorMessage = error.message || error.toString()
-      } else if (typeof error === 'string') {
-        errorMessage = error
-      } else {
-        errorMessage = String(error)
-      }
-    } catch {
-      errorMessage = '无法解析错误信息'
-    }
+    const errorMessage = getErrorMessage(error)
     console.error('屏幕共享操作失败:', errorMessage)
     message.error('屏幕共享操作失败，请重试')
   }
@@ -743,13 +714,7 @@ const handleScreenShare = async () => {
 
 // 更新当前时间
 const updateTime = () => {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  currentTime.value = `${year}-${month}-${day} ${hours}:${minutes}`
+  currentTime.value = formatCurrentTime()
 }
 
 const showLoginModal = () => {
@@ -807,7 +772,8 @@ const handleRecordClick = async () => {
 
   try {
     // 切换状态：如果当前是关闭(2)，则切换为开启(1)；如果当前是开启(1)，则切换为关闭(2)
-    const newStatus: '1' | '2' = recordStatus.value === '1' ? '2' : '1'
+    const newStatus: '1' | '2' =
+      recordStatus.value === RECORD_STATUS.ON ? RECORD_STATUS.OFF : RECORD_STATUS.ON
 
     const { controlRecord } = await import('@/api/room')
     const response = (await controlRecord({
@@ -818,24 +784,12 @@ const handleRecordClick = async () => {
 
     if (response.code === 0) {
       recordStatus.value = newStatus
-      message.success(newStatus === '1' ? '已开启录制' : '已关闭录制')
+      message.success(newStatus === RECORD_STATUS.ON ? '已开启录制' : '已关闭录制')
     } else {
       message.error(response.msg || '操作失败')
     }
   } catch (error) {
-    // 安全地提取错误信息，避免循环引用问题
-    let errorMessage = '未知错误'
-    try {
-      if (error instanceof Error) {
-        errorMessage = error.message || error.toString()
-      } else if (typeof error === 'string') {
-        errorMessage = error
-      } else {
-        errorMessage = String(error)
-      }
-    } catch {
-      errorMessage = '无法解析错误信息'
-    }
+    const errorMessage = getErrorMessage(error)
     console.error('录制操作失败:', errorMessage)
     message.error('操作失败，请重试')
   }
@@ -876,8 +830,8 @@ const handleBeautyEffectChange = async (
   }
 }
 
+// 初始化房间状态监听
 const handleLoginSuccess = () => {
-  // 初始化房间状态监听
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (zg) {
@@ -993,7 +947,7 @@ const toggleStreaming = async () => {
 
   // 防抖：如果距离上次点击开始直播不足3秒，则忽略本次点击
   const now = Date.now()
-  if (!isStreaming.value && now - lastStreamingClickTime.value < 1000) {
+  if (!isStreaming.value && now - lastStreamingClickTime.value < STREAMING_DEBOUNCE_TIME) {
     message.warning('操作过于频繁，请稍后再试')
     return
   }
@@ -1006,38 +960,26 @@ const toggleStreaming = async () => {
 
   if (isStreaming.value) {
     // 如果正在录制，先停止录制（需要在停止推流之前，因为停止录制需要streamID）
-    if (recordStatus.value === '1') {
+    if (recordStatus.value === RECORD_STATUS.ON) {
       try {
         const roomId = roomStore.roomID
         if (roomId && currentStreamID) {
           const { controlRecord } = await import('@/api/room')
           const response = (await controlRecord({
             room_id: String(roomId),
-            status: '2', // 关闭录制
+            status: RECORD_STATUS.OFF, // 关闭录制
             stream_id: currentStreamID,
           })) as unknown as RecordResponse
 
           if (response.code === 0) {
-            recordStatus.value = '2'
+            recordStatus.value = RECORD_STATUS.OFF
             message.success('录制已自动停止')
           } else {
             console.error('自动停止录制失败:', response.msg)
           }
         }
       } catch (error) {
-        // 安全地提取错误信息，避免循环引用问题
-        let errorMessage = '未知错误'
-        try {
-          if (error instanceof Error) {
-            errorMessage = error.message || error.toString()
-          } else if (typeof error === 'string') {
-            errorMessage = error
-          } else {
-            errorMessage = String(error)
-          }
-        } catch {
-          errorMessage = '无法解析错误信息'
-        }
+        const errorMessage = getErrorMessage(error)
         console.error('自动停止录制失败:', errorMessage)
       }
     }
@@ -1129,20 +1071,16 @@ const toggleStreaming = async () => {
     try {
       // 从 window 对象读取视频设置，如果没有则使用默认值
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const currentVideoSettings = (window as any).currentVideoSettings || {
-        resolution: '480x640',
-        frameRate: '15',
-        bitrate: 1000,
-        mirror: true,
-      }
+      const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_VIDEO_SETTINGS
 
       // 更新当前分辨率显示
-      currentResolution.value = currentVideoSettings.resolution || '480x640'
+      currentResolution.value = currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
 
       // 解析分辨率
-      const [width, height] = currentVideoSettings.resolution.split('x').map(Number)
-      const frameRate = Number(currentVideoSettings.frameRate) || 15
-      const bitrate = currentVideoSettings.bitrate || 1000
+      const [width, height] = parseResolution(currentVideoSettings.resolution)
+      const frameRate =
+        Number(currentVideoSettings.frameRate) || Number(DEFAULT_VIDEO_SETTINGS.frameRate)
+      const bitrate = currentVideoSettings.bitrate || DEFAULT_VIDEO_SETTINGS.bitrate
       const mirror = currentVideoSettings.mirror !== false // 默认 true
 
       // 创建本地流
@@ -1175,7 +1113,7 @@ const toggleStreaming = async () => {
       }
 
       // 更新当前分辨率显示
-      currentResolution.value = currentVideoSettings.resolution || '480x640'
+      currentResolution.value = currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
 
       // 在预览区域显示
       const videoElement = document.querySelector('.video-preview') as HTMLElement
@@ -1268,19 +1206,7 @@ const toggleStreaming = async () => {
             // 注意：isStreaming.value 将在推流成功回调中设置为 true
           }
         } catch (error) {
-          // 安全地提取错误信息，避免循环引用问题
-          let errorMessage = '未知错误'
-          try {
-            if (error instanceof Error) {
-              errorMessage = error.message || error.toString()
-            } else if (typeof error === 'string') {
-              errorMessage = error
-            } else {
-              errorMessage = String(error)
-            }
-          } catch {
-            errorMessage = '无法解析错误信息'
-          }
+          const errorMessage = getErrorMessage(error)
           console.error('备用推流失败:', errorMessage)
           // 推流失败，清理资源
           if (localStream) {
@@ -1513,12 +1439,11 @@ onMounted(async () => {
     try {
       // 等待 ZEGO 引擎初始化（最多重试 10 次，每次等待 500ms）
       let retryCount = 0
-      const maxRetries = 10
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let zg = (window as any).zg
 
-      while (!zg && retryCount < maxRetries) {
-        await new Promise(resolve => setTimeout(resolve, 500))
+      while (!zg && retryCount < ZEGO_RETRY_CONFIG.maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, ZEGO_RETRY_CONFIG.retryDelay))
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         zg = (window as any).zg
         retryCount++
@@ -1538,7 +1463,7 @@ onMounted(async () => {
   }
 
   updateTime()
-  timeInterval = window.setInterval(updateTime, 60000) // 每分钟更新一次
+  timeInterval = window.setInterval(updateTime, TIME_UPDATE_INTERVAL) // 每分钟更新一次
 
   // 添加浏览器刷新/关闭时的事件监听
   window.addEventListener('beforeunload', handleBeforeUnload)
@@ -1559,7 +1484,7 @@ onMounted(async () => {
     if (settings?.resolution && settings.resolution !== currentResolution.value) {
       currentResolution.value = settings.resolution
     }
-  }, 200) // 每200ms检查一次，更及时
+  }, RESOLUTION_CHECK_INTERVAL) // 每200ms检查一次，更及时
 
   // 保存定时器ID以便清理
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1708,425 +1633,5 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="css">
-.live-stream-container {
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-  background: #0f1419;
-  color: #fff;
-  position: relative;
-}
-
-/* 初始化 Loading */
-.init-loading {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 9999;
-  background: rgba(15, 20, 25, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.loading-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.loading-text {
-  color: #fff;
-  font-size: 16px;
-}
-
-/* 顶部栏 */
-.live-header {
-  height: 64px;
-  background: #1a1f2e;
-  border-bottom: 1px solid #2a2f3e;
-  padding: 0 16px;
-  line-height: 64px;
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 16px;
-  height: 100%;
-  width: 100%;
-}
-
-.logo-section {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.logo-box {
-  width: 32px;
-  height: 32px;
-  background: #f35e45;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.logo-text {
-  color: #fff;
-  font-weight: bold;
-  font-size: 16px;
-}
-
-.logo-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #fff;
-}
-
-.header-info {
-  color: #8c8c8c;
-  font-size: 14px;
-}
-
-.info-text {
-  color: #fff;
-}
-
-.icon-btn {
-  color: #8c8c8c;
-}
-
-.icon-btn:hover {
-  color: #1890ff;
-  background: rgba(24, 144, 255, 0.1);
-}
-
-.resolution-tag-header {
-  background: #252a3a;
-  border-color: #2a2f3e;
-  color: #fff;
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 12px;
-  margin: 0;
-}
-
-.header-settings-btn {
-  color: #fff;
-}
-
-.header-settings-btn:hover {
-  color: #1890ff;
-  background: rgba(24, 144, 255, 0.1);
-}
-
-/* 用户下拉菜单 */
-.user-dropdown-wrapper {
-  margin-left: auto;
-}
-
-.user-info-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 4px 12px;
-  border-radius: 6px;
-  transition: all 0.3s;
-}
-
-.user-info-trigger:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.user-avatar {
-  background: #1890ff;
-  flex-shrink: 0;
-}
-
-.username-text {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.dropdown-icon {
-  color: #8c8c8c;
-  font-size: 12px;
-  transition: transform 0.3s;
-}
-
-.user-info-trigger:hover .dropdown-icon {
-  color: #fff;
-}
-
-.user-dropdown-menu {
-  min-width: 280px;
-  background: #1a1f2e;
-  border: 1px solid #2a2f3e;
-  border-radius: 8px;
-  padding: 8px 0;
-}
-
-.user-dropdown-menu :deep(.ant-menu-item) {
-  margin: 0;
-  padding: 0;
-  height: auto;
-  line-height: normal;
-}
-
-.user-info-item {
-  padding: 16px;
-  cursor: default;
-  user-select: none;
-  pointer-events: none;
-}
-
-.user-info-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.user-avatar-large {
-  background: #1890ff;
-  flex-shrink: 0;
-}
-
-.user-details {
-  flex: 1;
-  min-width: 0;
-}
-
-.user-name {
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.user-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: #8c8c8c;
-}
-
-.user-meta span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.logout-item {
-  padding: 12px 16px !important;
-  color: #ff4d4f !important;
-  cursor: pointer;
-}
-
-.logout-item:hover {
-  background: rgba(255, 77, 79, 0.1) !important;
-}
-
-.logout-icon {
-  color: #ff4d4f;
-}
-
-.logout-text {
-  color: #ff4d4f;
-  font-weight: 500;
-  margin-left: 8px;
-}
-
-.user-dropdown-menu :deep(.ant-menu-item-divider) {
-  margin: 8px 0;
-  background: #2a2f3e;
-}
-
-/* 主布局 */
-.main-layout {
-  height: calc(100vh - 64px - 48px);
-  background: #0f1419;
-}
-
-/* 中央区域 */
-.center-content {
-  padding: 16px;
-  background: #0f1419;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 64px - 48px);
-  overflow-y: auto;
-  min-height: 0;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.center-content::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-.video-preview {
-  flex: 1;
-  background: #000;
-  border-radius: 8px;
-  position: relative;
-  margin-bottom: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  min-height: 0;
-}
-
-.video-placeholder {
-  color: #595959;
-  font-size: 14px;
-}
-
-.control-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.control-btn {
-  background: #252a3a;
-  border-color: #2a2f3e;
-  color: #fff;
-}
-
-.control-btn:hover {
-  background: #2f3545;
-  border-color: #3a3f4e;
-  color: #fff;
-}
-
-.control-btn.icon-only {
-  width: 32px;
-  padding: 0;
-}
-
-.stream-btn {
-  font-weight: 600;
-}
-
-/* 录制按钮样式 */
-.record-btn {
-  position: relative;
-}
-
-.record-btn-active {
-  background: #ff4d4f !important;
-  border-color: #ff4d4f !important;
-  color: #fff !important;
-}
-
-.record-btn-active:hover {
-  background: #ff7875 !important;
-  border-color: #ff7875 !important;
-  color: #fff !important;
-}
-
-/* 录制中红色闪动点 */
-.record-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  background: #fff;
-  border-radius: 50%;
-  animation: recordPulse 1.5s ease-in-out infinite;
-  margin-left: 4px;
-}
-
-@keyframes recordPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.5;
-    transform: scale(0.8);
-  }
-}
-
-/* 底部状态栏 */
-.status-footer {
-  height: 48px;
-  background: #1a1f2e;
-  border-top: 1px solid #2a2f3e;
-  padding: 0 24px;
-  line-height: 48px;
-}
-
-.status-items {
-  width: 100%;
-  justify-content: center;
-}
-
-.status-label {
-  color: #8c8c8c;
-  font-size: 14px;
-}
-
-/* Ant Design 组件样式覆盖 */
-:deep(.ant-layout-header) {
-  padding: 0;
-}
-
-:deep(.ant-layout-sider) {
-  background: #1a1f2e;
-}
-
-:deep(.ant-layout-content) {
-  background: #0f1419;
-}
-
-:deep(.ant-layout-footer) {
-  padding: 0;
-  background: #1a1f2e;
-}
-
-:deep(.ant-btn-primary) {
-  background: #1890ff;
-  border-color: #1890ff;
-}
-
-:deep(.ant-btn-primary:hover) {
-  background: #40a9ff;
-  border-color: #40a9ff;
-}
-
-:deep(.ant-btn-dangerous) {
-  background: #ff4d4f;
-  border-color: #ff4d4f;
-}
-
-:deep(.ant-btn-dangerous:hover) {
-  background: #ff7875;
-  border-color: #ff7875;
-}
-
-:deep(.ant-empty) {
-  color: #8c8c8c;
-}
-
-:deep(.ant-tag) {
-  background: transparent;
-  border: 1px solid #52c41a;
-  color: #52c41a;
-}
+/* 样式已移至 index.css */
 </style>

@@ -11,7 +11,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/live',
     name: 'LiveStream',
-    component: () => import('@/views/LiveStream.vue'),
+    component: () => import('@/views/LiveStream/index.vue'),
     meta: { requiresAuth: true },
   },
   {

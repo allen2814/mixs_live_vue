@@ -9,7 +9,7 @@ export interface RoomListItem {
   updated_by: number
   courseId: number
   anchorId: number
-  RoomID: number
+  roomId: number
   roomSessionId: number
   roomRid: string
   roomTitle: string

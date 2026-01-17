@@ -95,7 +95,7 @@
                 </div>
               </div>
               <div class="room-info">
-                <div class="room-title">[ID:{{ room.RoomID }}] {{ room.roomTitle }}</div>
+                <div class="room-title">[ID:{{ room.roomId }}] {{ room.roomTitle }}</div>
                 <div class="room-meta">
                   <a-space size="middle">
                     <span class="meta-item">
@@ -277,7 +277,7 @@ const handleRoomClick = async (room: RoomListItem) => {
       // 设置 roomStore 信息
       roomStore.setRoomInfo({
         id: String(room.ID),
-        roomID: String(room.RoomID),
+        roomID: String(room.roomId),
         userID: user?.userID || '',
         token: roomToken,
         userName: user?.userName || '',

@@ -112,7 +112,7 @@
         <!-- 视频预览画布 -->
         <div class="video-preview">
           <div class="video-placeholder">
-            <span>直播预览区域-点击右下角开始直播</span>
+            <span>直播预览区域-点击左下角开始直播</span>
           </div>
         </div>
 
@@ -368,18 +368,20 @@ const handleMaterialSelected = async (material: Material) => {
 // 初始化背景模块
 const initBackgroundModule = async () => {
   if (backgroundModuleInitialized) {
-    return
+    return true
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (!zg) {
-    return
+    console.warn('Zego SDK 未初始化')
+    return false
   }
 
   // 检查是否在移动设备上
   if (isMobileDevice()) {
-    return
+    console.warn('移动设备不支持背景处理功能')
+    return false
   }
 
   try {
@@ -388,59 +390,86 @@ const initBackgroundModule = async () => {
     if (zg.initBackgroundModule) {
       await zg.initBackgroundModule(0, './assets')
       backgroundModuleInitialized = true
+      return true
+    } else {
+      console.warn('Zego SDK 不支持 initBackgroundModule 方法')
+      return false
     }
-  } catch {
-    // 静默处理错误
+  } catch (error) {
+    console.error('初始化背景模块失败:', error)
+    return false
   }
 }
 
 // 应用虚拟背景
 const applyVirtualBackground = async (material: Material) => {
   if (!localStream) {
+    message.warning('请先开启摄像头')
     return
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const zg = (window as any).zg
   if (!zg) {
+    message.error('Zego SDK 未初始化')
+    return
+  }
+
+  const imageUrl = ('url' in material && material.url) || ''
+  if (!imageUrl) {
+    message.error('图片素材URL无效')
     return
   }
 
   try {
     // 确保背景模块已初始化
-    await initBackgroundModule()
+    const initSuccess = await initBackgroundModule()
+    if (!initSuccess) {
+      message.error('背景模块初始化失败，无法应用虚拟背景')
+      return
+    }
 
-    // 创建图片元素
+    // 创建图片元素并加载图片
     const img = new Image()
     img.crossOrigin = 'anonymous'
 
-    img.onload = async () => {
-      try {
-        // 设置虚拟背景选项
-        if (zg.setVirtualBackgroundOptions) {
-          zg.setVirtualBackgroundOptions(localStream, {
-            source: img,
-            objectFit: 'cover',
-          })
-
-          // 启用背景处理
-          if (zg.enableBackgroundProcess) {
-            await zg.enableBackgroundProcess(localStream, true, 0)
-          }
-        }
-      } catch {
-        // 静默处理错误
+    // 使用 Promise 包装图片加载
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => {
+        resolve()
       }
-    }
+      img.onerror = (error) => {
+        reject(new Error('图片加载失败'))
+      }
+      img.src = imageUrl
+    })
 
-    img.onerror = () => {
-      // 静默处理错误
-    }
+    // 图片加载完成后，设置虚拟背景
+    try {
+      // 设置虚拟背景选项
+      if (zg.setVirtualBackgroundOptions) {
+        zg.setVirtualBackgroundOptions(localStream, {
+          source: img,
+          objectFit: 'cover',
+        })
 
-    // 设置图片源
-    img.src = ('url' in material && material.url) || ''
-  } catch {
-    // 静默处理错误
+        // 启用背景处理
+        if (zg.enableBackgroundProcess) {
+          await zg.enableBackgroundProcess(localStream, true, 0)
+          message.success('虚拟背景已应用')
+        } else {
+          message.warning('Zego SDK 不支持 enableBackgroundProcess 方法')
+        }
+      } else {
+        message.warning('Zego SDK 不支持 setVirtualBackgroundOptions 方法')
+      }
+    } catch (error) {
+      console.error('应用虚拟背景失败:', error)
+      message.error('应用虚拟背景失败: ' + getErrorMessage(error))
+    }
+  } catch (error) {
+    console.error('加载图片失败:', error)
+    message.error('加载图片失败: ' + getErrorMessage(error))
   }
 }
 
@@ -460,9 +489,11 @@ const clearVirtualBackground = async () => {
     // 禁用背景处理
     if (zg.enableBackgroundProcess) {
       await zg.enableBackgroundProcess(localStream, false, 0)
+      message.success('虚拟背景已清除')
     }
-  } catch {
-    // 静默处理错误
+  } catch (error) {
+    console.error('清除虚拟背景失败:', error)
+    // 静默处理错误，不清除时不需要提示
   }
 }
 
@@ -1043,7 +1074,7 @@ const toggleStreaming = async () => {
     const videoElement = document.querySelector('.video-preview') as HTMLElement
     if (videoElement) {
       videoElement.innerHTML =
-        '<div class="video-placeholder"><span>直播预览区域-点击右下角开始直播</span></div>'
+        '<div class="video-placeholder"><span>直播预览区域-点击左下角开始直播</span></div>'
     }
 
     // 发送结束直播消息

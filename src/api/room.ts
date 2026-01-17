@@ -140,3 +140,49 @@ export interface CloseRoomResponse {
 export const closeRoom = (params: CloseRoomParams) => {
   return request.post<CloseRoomResponse>('/live/api/close', params)
 }
+
+// 商品项
+export interface ProductItem {
+  goods_id: string | number
+  goods_name: string
+  goods_stock: number
+  goods_price: number
+  status: number | string
+  [key: string]: any
+}
+
+// 商品列表响应
+export interface ProductListResponse {
+  code: number
+  data: ProductItem[]
+  msg: string
+}
+
+// 获取商品列表
+export const getProductList = () => {
+  return request.get<ProductListResponse>('/live/room-goods/list')
+}
+
+// 红包项
+export interface RedPacketItem {
+  redpacket_id: string | number
+  redpacket_name: string
+  redpacket_cover_url: string
+  redpacket_total_amount: number
+  redpacket_status: number | string
+  [key: string]: any
+}
+
+// 红包列表响应
+export interface RedPacketListResponse {
+  code: number
+  data: RedPacketItem[]
+  msg: string
+}
+
+// 获取红包列表（根据商品筛选）
+export const getRedPacketList = (goodsId: string | number) => {
+  return request.get<RedPacketListResponse>('/live/redpacket/list', {
+    params: { goods_id: goodsId },
+  })
+}

@@ -16,8 +16,7 @@
             block
             class="material-btn"
             :disabled="
-              (item.key === 'settings' && isStreaming) ||
-              ['text', 'media', 'image'].includes(item.key)
+              (item.key === 'settings' && isStreaming) || ['text', 'media'].includes(item.key)
             "
             @click="handleMaterialClick(item.key)"
           >

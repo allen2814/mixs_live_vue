@@ -438,7 +438,7 @@ const applyVirtualBackground = async (material: Material) => {
       img.onload = () => {
         resolve()
       }
-      img.onerror = (error) => {
+      img.onerror = () => {
         reject(new Error('图片加载失败'))
       }
       img.src = imageUrl

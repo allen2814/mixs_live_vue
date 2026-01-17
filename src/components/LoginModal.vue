@@ -97,7 +97,7 @@ watch(
       if (roomStore.id) {
         formData.value.id = roomStore.id
       }
-      if (roomStore.roomId) {
+      if (roomStore.roomID) {
         formData.value.roomID = roomStore.roomID
       }
       if (roomStore.userID) {
@@ -161,7 +161,7 @@ const handleLogin = async () => {
       // 存入 Pinia store
       roomStore.setRoomInfo({
         id: formData.value.id,
-        roomId: formData.value.roomID,
+        roomID: formData.value.roomID,
         userID: formData.value.userID,
         token: formData.value.token,
         userName: formData.value.userName,
@@ -188,8 +188,8 @@ const handleLogout = async () => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zg = (window as any).zg
-    if (zg && roomStore.roomId) {
-      await zg.logoutRoom(roomStore.roomId)
+    if (zg && roomStore.roomID) {
+      await zg.logoutRoom(roomStore.roomID)
       // 清空 Pinia store
       roomStore.clearRoomInfo()
       message.success('已退出直播间')

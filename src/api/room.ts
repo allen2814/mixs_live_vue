@@ -143,11 +143,21 @@ export const closeRoom = (params: CloseRoomParams) => {
 
 // 商品项
 export interface ProductItem {
-  goods_id: string | number
+  ID: number | string
+  CreatedAt?: string
+  UpdatedAt?: string
+  created_by?: number
+  updated_by?: number
+  goods_id?: string | number // 兼容旧字段
   goods_name: string
+  goods_cover_url?: string
   goods_stock: number
   goods_price: number
-  status: number | string
+  goods_status?: number | string
+  goods_remark?: string
+  desc?: string
+  course_id?: number
+  status?: number | string // 兼容旧字段
   [key: string]: any
 }
 
@@ -160,11 +170,20 @@ export interface ProductListResponse {
 
 // 红包项
 export interface RedPacketItem {
-  redpacket_id: string | number
+  ID: number
+  CreatedAt?: string
+  UpdatedAt?: string
+  created_by?: number
+  updated_by?: number
+  goods_id: number
+  redpacket_id?: string | number // 兼容旧字段
   redpacket_name: string
   redpacket_cover_url: string
   redpacket_total_amount: number
+  redpacket_total_count?: number
   redpacket_status: number | string
+  redpacket_sort?: number
+  redpacket_remark?: string
   [key: string]: any
 }
 

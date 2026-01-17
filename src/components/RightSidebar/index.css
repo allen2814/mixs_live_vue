@@ -1,0 +1,609 @@
+.right-sider {
+  background: #1a1f2e !important;
+  border-left: 1px solid #2a2f3e;
+}
+
+.sider-header {
+  padding: 16px;
+  border-bottom: 1px solid #2a2f3e;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.preview-tabs :deep(.ant-tabs-tab) {
+  color: #8c8c8c;
+  padding: 4px 12px;
+}
+
+.preview-tabs :deep(.ant-tabs-tab-active) {
+  color: #1890ff;
+}
+
+.preview-tabs :deep(.ant-tabs-ink-bar) {
+  background: #1890ff;
+}
+
+.sider-content {
+  padding: 16px;
+  height: calc(100% - 73px);
+  overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.sider-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+.hidden-tabs :deep(.ant-tabs-nav) {
+  display: none;
+}
+
+.hidden-tabs :deep(.ant-tabs-content-holder) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden-tabs :deep(.ant-tabs-content) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hidden-tabs :deep(.ant-tabs-tabpane) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.message-tab-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preview-section {
+  margin-bottom: 24px;
+}
+
+.section-subtitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.preview-video {
+  background: #252a3a;
+  border-radius: 8px;
+  aspect-ratio: 16/9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.streaming-placeholder {
+  width: 100%;
+  height: 100%;
+  background: #2f3545;
+  border-radius: 8px;
+}
+
+.audio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-status {
+  font-size: 14px;
+  color: #8c8c8c;
+  margin: 0;
+}
+
+.refresh-btn {
+  width: fit-content;
+  background: #252a3a;
+  border-color: #2a2f3e;
+  color: #fff;
+}
+
+.audio-meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+  margin-top: 8px;
+}
+
+.audio-bar {
+  width: 4px;
+  border-radius: 2px;
+  min-height: 4px;
+}
+
+.audio-bar-inactive {
+  background: #2a2f3e;
+}
+
+.audio-bar-green {
+  background: #52c41a;
+  box-shadow: 0 0 4px rgba(82, 196, 26, 0.5);
+}
+
+.audio-bar-yellow {
+  background: #faad14;
+  box-shadow: 0 0 4px rgba(250, 173, 20, 0.5);
+}
+
+.audio-bar-red {
+  background: #ff4d4f;
+  box-shadow: 0 0 4px rgba(255, 77, 79, 0.5);
+}
+
+.speaker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.speaker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.white-icon {
+  color: #fff !important;
+}
+
+.volume-slider {
+  margin: 0;
+}
+
+.volume-slider :deep(.ant-slider-track) {
+  background: #1890ff;
+}
+
+.volume-slider :deep(.ant-slider-handle) {
+  border-color: #1890ff;
+}
+
+.message-section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  margin: -16px;
+  min-height: 0;
+}
+
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.message-list::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+.message-item {
+  padding: 12px;
+  border-radius: 8px;
+  max-width: 80%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.message-own {
+  background: #03da6b;
+  align-self: flex-end;
+  margin-left: auto;
+}
+
+.message-other {
+  background: #1890ff;
+  align-self: flex-start;
+  margin-right: auto;
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 12px;
+  gap: 8px;
+}
+
+.message-user {
+  color: #525050;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.message-time {
+  color: #525050;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.message-content {
+  color: #000;
+  font-size: 14px;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.message-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+}
+
+.empty-message :deep(.ant-empty-description) {
+  color: #8c8c8c;
+}
+
+.message-input-section {
+  display: flex;
+  gap: 8px;
+  padding: 16px;
+  border-top: 1px solid #2a2f3e;
+  background: #1a1f2e;
+  flex-shrink: 0;
+}
+
+.message-input {
+  flex: 1;
+}
+
+.message-input :deep(.ant-input) {
+  background: #252a3a;
+  border-color: #2a2f3e;
+  color: #fff;
+}
+
+.message-input :deep(.ant-input::placeholder) {
+  color: #8c8c8c;
+}
+
+.message-send-btn {
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* 观众榜单区域 */
+.audience-section {
+  padding: 16px;
+  background: #252a3a;
+  border-radius: 8px;
+  min-height: 200px;
+}
+
+.audience-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.audience-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audience-title {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.audience-count {
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.audience-content {
+  min-height: 150px;
+  max-height: 500px;
+  overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.audience-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+.audience-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+.empty-audience :deep(.ant-empty-description) {
+  color: #8c8c8c;
+}
+
+.audience-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audience-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-bottom: 1px solid #2a2f3e;
+  margin-bottom: 4px;
+}
+
+.header-label {
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.header-label:first-child {
+  flex: 1;
+  margin-left: 44px; /* 与头像宽度对齐 */
+}
+
+.header-label:last-child {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.audience-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.audience-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.audience-avatar {
+  flex-shrink: 0;
+  background: #1890ff;
+}
+
+.audience-name {
+  color: #fff;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.audience-actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.icon-btn {
+  color: #8c8c8c;
+}
+
+.icon-btn:hover {
+  color: #1890ff;
+  background: rgba(24, 144, 255, 0.1);
+}
+
+/* 禁言开关样式 */
+.mute-switch :deep(.ant-switch-checked) {
+  background-color: #ff4d4f;
+}
+
+.mute-switch :deep(.ant-switch-checked:hover:not(.ant-switch-disabled)) {
+  background-color: #ff7875;
+}
+
+.mute-switch :deep(.ant-switch-handle::before) {
+  background-color: #fff;
+}
+
+.mute-switch :deep(.ant-switch-inner) {
+  color: #fff;
+  font-size: 12px;
+}
+
+/* 营销配置区域 */
+.marketing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.config-module {
+  background: #252a3a;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.module-title {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2f3e;
+}
+
+.config-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.config-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.config-label {
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.config-input {
+  width: 100%;
+}
+
+.config-input :deep(.ant-input),
+.config-input :deep(.ant-select-selector),
+.config-input :deep(.ant-input-number) {
+  background: #1a1f2e !important;
+  border-color: #2a2f3e !important;
+  color: #fff !important;
+}
+
+.config-input :deep(.ant-input::placeholder),
+.config-input :deep(.ant-select-selection-placeholder) {
+  color: #8c8c8c !important;
+}
+
+.config-input :deep(.ant-select-arrow) {
+  color: #8c8c8c;
+}
+
+.config-input :deep(.ant-select-selection-item) {
+  color: #fff !important;
+}
+
+.config-input :deep(.ant-input-number-input) {
+  background: #1a1f2e !important;
+  color: #fff !important;
+}
+
+.config-input :deep(.ant-input-number-handler-wrap) {
+  background: #252a3a;
+  border-color: #2a2f3e;
+}
+
+.config-input :deep(.ant-input-number-handler-up),
+.config-input :deep(.ant-input-number-handler-down) {
+  color: #8c8c8c;
+}
+
+.config-input :deep(.ant-input-number-handler-up:hover),
+.config-input :deep(.ant-input-number-handler-down:hover) {
+  color: #1890ff;
+}
+
+.config-input :deep(.ant-input-number-input-wrap) {
+  color: #fff;
+}
+
+.config-input :deep(.ant-input-number-input) {
+  color: #fff !important;
+}
+
+.config-input :deep(.ant-input-number-input::placeholder) {
+  color: #8c8c8c !important;
+}
+
+.config-input :deep(.ant-input-number-group-addon) {
+  background: #1a1f2e !important;
+  border-color: #2a2f3e !important;
+  color: #fff !important;
+}
+
+.config-input:hover :deep(.ant-select-selector),
+.config-input:focus :deep(.ant-select-selector),
+.config-input :deep(.ant-select-focused .ant-select-selector) {
+  border-color: #1890ff !important;
+}
+
+.config-input:hover :deep(.ant-input),
+.config-input:focus :deep(.ant-input) {
+  border-color: #1890ff !important;
+}
+
+/* 配置操作按钮区域 */
+.config-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #2a2f3e;
+}
+
+.action-btn {
+  min-width: 80px;
+}
+
+.action-btn.ant-btn-dangerous {
+  background-color: #ff4d4f;
+  border-color: #ff4d4f;
+  color: #fff;
+}
+
+.action-btn.ant-btn-dangerous:hover {
+  background-color: #ff7875;
+  border-color: #ff7875;
+}
+
+/* 时分秒输入组样式 */
+.time-input-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-input {
+  flex: 0 0 auto;
+}
+
+.time-separator {
+  color: #8c8c8c;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.time-input-hint {
+  font-size: 12px;
+  color: #8c8c8c;
+  line-height: 1.5;
+}

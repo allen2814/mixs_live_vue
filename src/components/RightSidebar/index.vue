@@ -134,14 +134,37 @@
                 </div>
                 <div class="config-item">
                   <label class="config-label">展示时长</label>
-                  <a-input-number
-                    v-model:value="redPacketConfig.displayDuration"
-                    :min="1"
-                    placeholder="请输入展示时长（秒）"
-                    class="config-input"
-                    style="width: 100%"
-                    addon-after="秒"
-                  />
+                  <div class="time-input-wrapper">
+                    <div class="time-input-group">
+                      <a-input-number
+                        v-model:value="redPacketConfig.displayDuration.hours"
+                        :min="0"
+                        :max="23"
+                        placeholder="时"
+                        class="config-input time-input"
+                        style="width: 100px"
+                      />
+                      <span class="time-separator">:</span>
+                      <a-input-number
+                        v-model:value="redPacketConfig.displayDuration.minutes"
+                        :min="0"
+                        :max="59"
+                        placeholder="分"
+                        class="config-input time-input"
+                        style="width: 100px"
+                      />
+                      <span class="time-separator">:</span>
+                      <a-input-number
+                        v-model:value="redPacketConfig.displayDuration.seconds"
+                        :min="0"
+                        :max="59"
+                        placeholder="秒"
+                        class="config-input time-input"
+                        style="width: 100px"
+                      />
+                    </div>
+                    <div class="time-input-hint">请填写展示时长（时:分:秒）</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -314,6 +337,9 @@ import {
   type ProductItem,
   type RedPacketItem,
 } from '@/api/room'
+import { timePartsToSeconds, type TimeParts } from '@/utils/time'
+import { buildProductPacketMessage } from '@/utils/message'
+import './index.css'
 
 interface MessageItem {
   userName: string
@@ -354,6 +380,7 @@ interface ShowcaseConfig {
   goods_name: string
   goods_stock: number | null
   goods_price: number | null
+  goods_cover_url: string | null
   status: number | string | null
 }
 
@@ -364,7 +391,7 @@ interface RedPacketConfig {
   redpacket_total_amount: number | null
   redpacket_status: number | string | null
   sendingMethod: string | null
-  displayDuration: number | null
+  displayDuration: TimeParts
 }
 
 const showcaseConfig = ref<ShowcaseConfig>({
@@ -372,6 +399,7 @@ const showcaseConfig = ref<ShowcaseConfig>({
   goods_name: '',
   goods_stock: null,
   goods_price: null,
+  goods_cover_url: null,
   status: null,
 })
 
@@ -382,7 +410,7 @@ const redPacketConfig = ref<RedPacketConfig>({
   redpacket_total_amount: null,
   redpacket_status: null,
   sendingMethod: null,
-  displayDuration: null,
+  displayDuration: { hours: 0, minutes: 0, seconds: 0 },
 })
 
 // 选项数据（保存完整数据以便自动填充）
@@ -401,19 +429,31 @@ const fetchProductList = async () => {
   try {
     const response = (await getGoodsList(roomStore.roomID)) as unknown as {
       code: number
-      data: ProductItem[]
+      data: Array<{
+        goods_info: ProductItem
+        goods_id: string | number
+        goods_name: string
+        goods_stock: number
+      }>
       msg: string
     }
     if (response.code === 0 && response.data) {
       productDataMap.value.clear()
-      productOptions.value = response.data.map((item: ProductItem) => {
-        const id = String(item.goods_id)
-        const name = item.goods_name
-        productDataMap.value.set(id, item)
+      productOptions.value = response.data.map(item => {
+        const goodsInfo = {
+          ID: item.goods_id,
+          goods_name: item.goods_info?.goods_name,
+          goods_stock: item.goods_stock,
+          goods_price: item.goods_info?.goods_price,
+          goods_cover_url: item.goods_info?.goods_cover_url,
+        }
+        const id = String(goodsInfo.ID)
+        const name = goodsInfo.goods_name || ''
+        productDataMap.value.set(id, goodsInfo)
         return {
           label: name,
           value: id,
-          data: item,
+          data: goodsInfo,
         }
       })
     }
@@ -438,7 +478,7 @@ const fetchRedPacketList = async (productId: string | number | null) => {
     if (response.code === 0 && response.data) {
       redPacketDataMap.value.clear()
       redPacketOptions.value = response.data.map((item: RedPacketItem) => {
-        const id = String(item.redpacket_id)
+        const id = String(item.ID || item.redpacket_id)
         const name = item.redpacket_name
         redPacketDataMap.value.set(id, item)
         return {
@@ -466,7 +506,7 @@ const handleProductChange = (value: string | null) => {
     showcaseConfig.value.goods_name = ''
     showcaseConfig.value.goods_stock = null
     showcaseConfig.value.goods_price = null
-    showcaseConfig.value.status = null
+    showcaseConfig.value.goods_cover_url = null
     // 清空红包选项
     redPacketConfig.value.redpacket_id = null
     redPacketConfig.value.redpacket_name = ''
@@ -479,13 +519,14 @@ const handleProductChange = (value: string | null) => {
 
   const product = productDataMap.value.get(value)
   if (product) {
-    showcaseConfig.value.goods_id = product.goods_id
+    // 使用 value（字符串）作为 goods_id，确保与 productOptions 的 value 匹配
+    showcaseConfig.value.goods_id = value
     showcaseConfig.value.goods_name = product.goods_name
     showcaseConfig.value.goods_stock = product.goods_stock
     showcaseConfig.value.goods_price = product.goods_price
-    showcaseConfig.value.status = product.status
-    // 重新获取红包列表
-    fetchRedPacketList(product.goods_id)
+    showcaseConfig.value.goods_cover_url = product.goods_cover_url || null
+    // 重新获取红包列表，使用 product.ID 或 product.goods_id
+    fetchRedPacketList(product.ID || product.goods_id || null)
   }
 }
 
@@ -503,7 +544,7 @@ const handleRedPacketChange = (value: string | null) => {
 
   const redPacket = redPacketDataMap.value.get(value)
   if (redPacket) {
-    redPacketConfig.value.redpacket_id = redPacket.redpacket_id
+    redPacketConfig.value.redpacket_id = redPacket.ID
     redPacketConfig.value.redpacket_name = redPacket.redpacket_name
     redPacketConfig.value.redpacket_cover_url = redPacket.redpacket_cover_url
     redPacketConfig.value.redpacket_total_amount = redPacket.redpacket_total_amount
@@ -525,24 +566,12 @@ const isRedPacketSent = ref(false)
 // 计算属性：检查是否可以点击上架按钮
 // 需要填写：关联商品、红包发送方式、关联红包、展示时长
 const canToggleShelf = computed(() => {
+  const hasDisplayDuration = timePartsToSeconds(redPacketConfig.value.displayDuration) > 0
   return (
     !!showcaseConfig.value.goods_id &&
     !!redPacketConfig.value.sendingMethod &&
     !!redPacketConfig.value.redpacket_id &&
-    !!redPacketConfig.value.displayDuration &&
-    redPacketConfig.value.displayDuration > 0
-  )
-})
-
-// 计算属性：检查是否可以点击红包发送按钮
-// 需要填写：关联商品、红包发送方式、关联红包、展示时长
-const canSendRedPacket = computed(() => {
-  return (
-    !!showcaseConfig.value.goods_id &&
-    !!redPacketConfig.value.sendingMethod &&
-    !!redPacketConfig.value.redpacket_id &&
-    !!redPacketConfig.value.displayDuration &&
-    redPacketConfig.value.displayDuration > 0
+    hasDisplayDuration
   )
 })
 
@@ -570,30 +599,29 @@ const handleToggleShelf = async () => {
         }
 
         // 构建消息 JSON，包含所有配置字段
-        const messageJson = {
-          event: isOnShelf.value ? 'product_off_shelf' : 'product_on_shelf',
-          room_id: String(currentRoomID.value),
-          // 橱窗配置
-          goods_id: showcaseConfig.value.goods_id,
-          goods_name: showcaseConfig.value.goods_name || '',
-          goods_stock: showcaseConfig.value.goods_stock || 0,
-          goods_price: showcaseConfig.value.goods_price || 0,
-          status: showcaseConfig.value.status,
-          // 红包配置
-          redpacket_id: redPacketConfig.value.redpacket_id,
-          redpacket_name: redPacketConfig.value.redpacket_name || '',
-          redpacket_cover_url: redPacketConfig.value.redpacket_cover_url || '',
-          redpacket_total_amount: redPacketConfig.value.redpacket_total_amount || 0,
-          redpacket_status: redPacketConfig.value.redpacket_status,
-          sending_method: redPacketConfig.value.sendingMethod,
-          display_duration: redPacketConfig.value.displayDuration,
-        }
+        // isOnShelf.value 为 true 表示当前已上架，要执行下架操作，传 '2'
+        // isOnShelf.value 为 false 表示当前未上架，要执行上架操作，传 '1'
+        const messageJson = buildProductPacketMessage({
+          roomId: currentRoomID.value,
+          showcaseConfig: showcaseConfig.value,
+          redPacketConfig: redPacketConfig.value,
+          isOnShelf: isOnShelf.value,
+        })
         const messageJsonString = JSON.stringify(messageJson)
+        console.log(messageJsonString)
 
         // 发送广播消息
         await zg.sendBroadcastMessage(currentRoomID.value, messageJsonString)
 
+        // 记录操作前的状态
+        const wasOnShelf = isOnShelf.value
         isOnShelf.value = !isOnShelf.value
+
+        // 如果商品下架，同步撤销红包状态
+        if (wasOnShelf) {
+          isRedPacketSent.value = false
+        }
+
         // 如果选择立即发送且上架，自动发送红包
         if (isOnShelf.value && redPacketConfig.value.sendingMethod === 'immediate') {
           isRedPacketSent.value = true
@@ -611,8 +639,13 @@ const handleToggleShelf = async () => {
 
 // 处理红包发送/撤销
 const handleToggleRedPacket = async () => {
+  // 检查商品是否已上架
+  if (!isOnShelf.value) {
+    message.warning('请先上架商品才能发送红包')
+    return
+  }
   // 检查是否满足条件
-  if (!canSendRedPacket.value) {
+  if (!canToggleShelf.value) {
     message.warning('请先填写关联商品、红包发送方式、关联红包和展示时长')
     return
   }
@@ -633,24 +666,18 @@ const handleToggleRedPacket = async () => {
         }
 
         // 构建消息 JSON，包含所有配置字段
-        const messageJson = {
-          event: isRedPacketSent.value ? 'red_packet_revoke' : 'red_packet_send',
-          room_id: String(currentRoomID.value),
-          // 橱窗配置
-          goods_id: showcaseConfig.value.goods_id,
-          goods_name: showcaseConfig.value.goods_name || '',
-          goods_stock: showcaseConfig.value.goods_stock || 0,
-          goods_price: showcaseConfig.value.goods_price || 0,
-          status: showcaseConfig.value.status,
-          // 红包配置
-          redpacket_id: redPacketConfig.value.redpacket_id,
-          redpacket_name: redPacketConfig.value.redpacket_name || '',
-          redpacket_cover_url: redPacketConfig.value.redpacket_cover_url || '',
-          redpacket_total_amount: redPacketConfig.value.redpacket_total_amount || 0,
-          redpacket_status: redPacketConfig.value.redpacket_status,
-          sending_method: redPacketConfig.value.sendingMethod,
-          display_duration: redPacketConfig.value.displayDuration,
-        }
+        // isRedPacketSent.value 为 true 表示当前已发送，要执行撤销操作，传 '2'
+        // isRedPacketSent.value 为 false 表示当前未发送，要执行发送操作，传 '1'
+        // 商品已上架时（isOnShelf.value = true），status 应该传 '1'（上架状态）
+        // buildProductPacketMessage 中：isOnShelf 为 false 时 status 传 '1'，为 true 时 status 传 '2'
+        // 所以传递 !isOnShelf.value，这样商品已上架时 status 为 '1'
+        const messageJson = buildProductPacketMessage({
+          roomId: currentRoomID.value,
+          showcaseConfig: showcaseConfig.value,
+          redPacketConfig: redPacketConfig.value,
+          isOnShelf: !isOnShelf.value, // 商品已上架时传 false，status 为 '1'
+          isRedPacketSent: isRedPacketSent.value,
+        })
         const messageJsonString = JSON.stringify(messageJson)
         console.log(messageJsonString)
 
@@ -1157,22 +1184,6 @@ watch(
   }
 )
 
-// 监听关联商品变化（已在 handleProductChange 中处理，这里保留以防其他地方需要）
-watch(
-  () => showcaseConfig.value.goods_id,
-  (newProductId, oldProductId) => {
-    // 当关联商品变化时，清空当前选择的红包并重新获取红包列表
-    if (newProductId !== oldProductId) {
-      redPacketConfig.value.redpacket_id = null
-      redPacketConfig.value.redpacket_name = ''
-      redPacketConfig.value.redpacket_cover_url = ''
-      redPacketConfig.value.redpacket_total_amount = null
-      redPacketConfig.value.redpacket_status = null
-      fetchRedPacketList(newProductId)
-    }
-  }
-)
-
 // 组件卸载时清理
 onUnmounted(() => {
   if (isSoundLevelMonitoring.value) {
@@ -1184,586 +1195,3 @@ onUnmounted(() => {
   }
 })
 </script>
-
-<style scoped lang="css">
-.right-sider {
-  background: #1a1f2e !important;
-  border-left: 1px solid #2a2f3e;
-}
-
-.sider-header {
-  padding: 16px;
-  border-bottom: 1px solid #2a2f3e;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.preview-tabs :deep(.ant-tabs-tab) {
-  color: #8c8c8c;
-  padding: 4px 12px;
-}
-
-.preview-tabs :deep(.ant-tabs-tab-active) {
-  color: #1890ff;
-}
-
-.preview-tabs :deep(.ant-tabs-ink-bar) {
-  background: #1890ff;
-}
-
-.sider-content {
-  padding: 16px;
-  height: calc(100% - 73px);
-  overflow-y: auto;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.sider-content::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-.hidden-tabs :deep(.ant-tabs-nav) {
-  display: none;
-}
-
-.hidden-tabs :deep(.ant-tabs-content-holder) {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.hidden-tabs :deep(.ant-tabs-content) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.hidden-tabs :deep(.ant-tabs-tabpane) {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.message-tab-pane {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.preview-section {
-  margin-bottom: 24px;
-}
-
-.section-subtitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  margin-bottom: 12px;
-}
-
-.preview-video {
-  background: #252a3a;
-  border-radius: 8px;
-  aspect-ratio: 16/9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.streaming-placeholder {
-  width: 100%;
-  height: 100%;
-  background: #2f3545;
-  border-radius: 8px;
-}
-
-.audio-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.audio-status {
-  font-size: 14px;
-  color: #8c8c8c;
-  margin: 0;
-}
-
-.refresh-btn {
-  width: fit-content;
-  background: #252a3a;
-  border-color: #2a2f3e;
-  color: #fff;
-}
-
-.audio-meter {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 24px;
-  margin-top: 8px;
-}
-
-.audio-bar {
-  width: 4px;
-  border-radius: 2px;
-  min-height: 4px;
-}
-
-.audio-bar-inactive {
-  background: #2a2f3e;
-}
-
-.audio-bar-green {
-  background: #52c41a;
-  box-shadow: 0 0 4px rgba(82, 196, 26, 0.5);
-}
-
-.audio-bar-yellow {
-  background: #faad14;
-  box-shadow: 0 0 4px rgba(250, 173, 20, 0.5);
-}
-
-.audio-bar-red {
-  background: #ff4d4f;
-  box-shadow: 0 0 4px rgba(255, 77, 79, 0.5);
-}
-
-.speaker-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.speaker-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.white-icon {
-  color: #fff !important;
-}
-
-.volume-slider {
-  margin: 0;
-}
-
-.volume-slider :deep(.ant-slider-track) {
-  background: #1890ff;
-}
-
-.volume-slider :deep(.ant-slider-handle) {
-  border-color: #1890ff;
-}
-
-.message-section {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 0;
-  overflow: hidden;
-  margin: -16px;
-  min-height: 0;
-}
-
-.message-list {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.message-list::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-.message-item {
-  padding: 12px;
-  border-radius: 8px;
-  max-width: 80%;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  word-break: break-word;
-}
-
-.message-own {
-  background: #03da6b;
-  align-self: flex-end;
-  margin-left: auto;
-}
-
-.message-other {
-  background: #1890ff;
-  align-self: flex-start;
-  margin-right: auto;
-}
-
-.message-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-  font-size: 12px;
-  gap: 8px;
-}
-
-.message-user {
-  color: #525050;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.message-time {
-  color: #525050;
-  font-size: 11px;
-  flex-shrink: 0;
-}
-
-.message-content {
-  color: #000;
-  font-size: 14px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-}
-
-.message-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 200px;
-}
-
-.empty-message :deep(.ant-empty-description) {
-  color: #8c8c8c;
-}
-
-.message-input-section {
-  display: flex;
-  gap: 8px;
-  padding: 16px;
-  border-top: 1px solid #2a2f3e;
-  background: #1a1f2e;
-  flex-shrink: 0;
-}
-
-.message-input {
-  flex: 1;
-}
-
-.message-input :deep(.ant-input) {
-  background: #252a3a;
-  border-color: #2a2f3e;
-  color: #fff;
-}
-
-.message-input :deep(.ant-input::placeholder) {
-  color: #8c8c8c;
-}
-
-.message-send-btn {
-  color: #fff;
-  flex-shrink: 0;
-}
-
-/* 观众榜单区域 */
-.audience-section {
-  padding: 16px;
-  background: #252a3a;
-  border-radius: 8px;
-  min-height: 200px;
-}
-
-.audience-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.audience-title-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.audience-title {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.audience-count {
-  color: #8c8c8c;
-  font-size: 12px;
-  font-weight: normal;
-}
-
-.audience-content {
-  min-height: 150px;
-  max-height: 500px;
-  overflow-y: auto;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.audience-content::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-.audience-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 150px;
-}
-
-.empty-audience :deep(.ant-empty-description) {
-  color: #8c8c8c;
-}
-
-.audience-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.audience-header-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-  border-bottom: 1px solid #2a2f3e;
-  margin-bottom: 4px;
-}
-
-.header-label {
-  color: #8c8c8c;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.header-label:first-child {
-  flex: 1;
-  margin-left: 44px; /* 与头像宽度对齐 */
-}
-
-.header-label:last-child {
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.audience-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-  border-radius: 6px;
-  transition: background-color 0.2s;
-}
-
-.audience-item:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.audience-avatar {
-  flex-shrink: 0;
-  background: #1890ff;
-}
-
-.audience-name {
-  color: #fff;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-
-.audience-actions {
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.icon-btn {
-  color: #8c8c8c;
-}
-
-.icon-btn:hover {
-  color: #1890ff;
-  background: rgba(24, 144, 255, 0.1);
-}
-
-/* 禁言开关样式 */
-.mute-switch :deep(.ant-switch-checked) {
-  background-color: #ff4d4f;
-}
-
-.mute-switch :deep(.ant-switch-checked:hover:not(.ant-switch-disabled)) {
-  background-color: #ff7875;
-}
-
-.mute-switch :deep(.ant-switch-handle::before) {
-  background-color: #fff;
-}
-
-.mute-switch :deep(.ant-switch-inner) {
-  color: #fff;
-  font-size: 12px;
-}
-
-/* 营销配置区域 */
-.marketing-section {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.config-module {
-  background: #252a3a;
-  border-radius: 8px;
-  padding: 16px;
-}
-
-.module-title {
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 16px 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #2a2f3e;
-}
-
-.config-content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.config-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.config-label {
-  color: #8c8c8c;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.config-input {
-  width: 100%;
-}
-
-.config-input :deep(.ant-input),
-.config-input :deep(.ant-select-selector),
-.config-input :deep(.ant-input-number) {
-  background: #1a1f2e !important;
-  border-color: #2a2f3e !important;
-  color: #fff !important;
-}
-
-.config-input :deep(.ant-input::placeholder),
-.config-input :deep(.ant-select-selection-placeholder) {
-  color: #8c8c8c !important;
-}
-
-.config-input :deep(.ant-select-arrow) {
-  color: #8c8c8c;
-}
-
-.config-input :deep(.ant-select-selection-item) {
-  color: #fff !important;
-}
-
-.config-input :deep(.ant-input-number-input) {
-  background: #1a1f2e !important;
-  color: #fff !important;
-}
-
-.config-input :deep(.ant-input-number-handler-wrap) {
-  background: #252a3a;
-  border-color: #2a2f3e;
-}
-
-.config-input :deep(.ant-input-number-handler-up),
-.config-input :deep(.ant-input-number-handler-down) {
-  color: #8c8c8c;
-}
-
-.config-input :deep(.ant-input-number-handler-up:hover),
-.config-input :deep(.ant-input-number-handler-down:hover) {
-  color: #1890ff;
-}
-
-.config-input :deep(.ant-input-number-input-wrap) {
-  color: #fff;
-}
-
-.config-input :deep(.ant-input-number-input) {
-  color: #fff !important;
-}
-
-.config-input :deep(.ant-input-number-input::placeholder) {
-  color: #8c8c8c !important;
-}
-
-.config-input :deep(.ant-input-number-group-addon) {
-  background: #1a1f2e !important;
-  border-color: #2a2f3e !important;
-  color: #fff !important;
-}
-
-.config-input:hover :deep(.ant-select-selector),
-.config-input:focus :deep(.ant-select-selector),
-.config-input :deep(.ant-select-focused .ant-select-selector) {
-  border-color: #1890ff !important;
-}
-
-.config-input:hover :deep(.ant-input),
-.config-input:focus :deep(.ant-input) {
-  border-color: #1890ff !important;
-}
-
-/* 配置操作按钮区域 */
-.config-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #2a2f3e;
-}
-
-.action-btn {
-  min-width: 80px;
-}
-
-.action-btn.ant-btn-dangerous {
-  background-color: #ff4d4f;
-  border-color: #ff4d4f;
-  color: #fff;
-}
-
-.action-btn.ant-btn-dangerous:hover {
-  background-color: #ff7875;
-  border-color: #ff7875;
-}
-</style>

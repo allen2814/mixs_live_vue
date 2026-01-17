@@ -158,11 +158,6 @@ export interface ProductListResponse {
   msg: string
 }
 
-// 获取商品列表
-export const getProductList = () => {
-  return request.get<ProductListResponse>('/live/room-goods/list')
-}
-
 // 红包项
 export interface RedPacketItem {
   redpacket_id: string | number
@@ -180,9 +175,16 @@ export interface RedPacketListResponse {
   msg: string
 }
 
-// 获取红包列表（根据商品筛选）
-export const getRedPacketList = (goodsId: string | number) => {
-  return request.get<RedPacketListResponse>('/live/redpacket/list', {
+// 获取商品列表（根据房间ID）
+export const getGoodsList = (roomId: string | number) => {
+  return request.get<ProductListResponse>('/live/api/goods/list', {
+    params: { room_id: roomId },
+  })
+}
+
+// 获取红包列表（根据商品ID筛选）
+export const getRedPacketListByGoods = (goodsId: string | number) => {
+  return request.get<RedPacketListResponse>('/live/api/goods/redpacket/list', {
     params: { goods_id: goodsId },
   })
 }

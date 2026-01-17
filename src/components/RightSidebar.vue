@@ -307,8 +307,8 @@ import { useRoomStore } from '@/stores/room'
 import {
   getUserStatus,
   updateUserStatus,
-  getProductList,
-  getRedPacketList,
+  getGoodsList,
+  getRedPacketListByGoods,
   type UserStatusResponse,
   type UpdateUserStatusResponse,
   type ProductItem,
@@ -394,8 +394,12 @@ const redPacketDataMap = ref<Map<string, RedPacketItem>>(new Map())
 
 // 获取商品列表
 const fetchProductList = async () => {
+  if (!roomStore.roomID) {
+    console.error('房间ID不存在')
+    return
+  }
   try {
-    const response = (await getProductList()) as unknown as {
+    const response = (await getGoodsList(roomStore.roomID)) as unknown as {
       code: number
       data: ProductItem[]
       msg: string
@@ -426,7 +430,7 @@ const fetchRedPacketList = async (productId: string | number | null) => {
     return
   }
   try {
-    const response = (await getRedPacketList(productId)) as unknown as {
+    const response = (await getRedPacketListByGoods(productId)) as unknown as {
       code: number
       data: RedPacketItem[]
       msg: string

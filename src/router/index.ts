@@ -4,6 +4,10 @@ import type { RouteRecordRaw } from 'vue-router'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
+    redirect: '/room-list',
+  },
+  {
+    path: '/room-list',
     name: 'RoomList',
     component: () => import('@/views/RoomList.vue'),
     meta: { requiresAuth: true },

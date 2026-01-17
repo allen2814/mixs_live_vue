@@ -55,7 +55,7 @@ service.interceptors.response.use(
           // 清除 xToken 和 userInfo 并跳转到登录页
           localStorage.removeItem('xToken')
           localStorage.removeItem('userInfo')
-          window.location.href = '/login'
+          // window.location.href = '/login'
           break
         case 403:
           errorMessage = '拒绝访问'

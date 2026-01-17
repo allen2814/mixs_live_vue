@@ -288,11 +288,6 @@
   color: #8c8c8c;
 }
 
-.message-send-btn {
-  color: #fff;
-  flex-shrink: 0;
-}
-
 /* 观众榜单区域 */
 .audience-section {
   padding: 16px;

@@ -50,18 +50,9 @@
               <a-input
                 v-model:value="messageInput"
                 placeholder="输入消息..."
-                class="message-input"
-                :disabled="!isLoggedIn"
                 @press-enter="handleSendMessage"
               />
-              <a-button
-                type="primary"
-                class="message-send-btn"
-                :disabled="!isLoggedIn || !messageInput.trim()"
-                @click="handleSendMessage"
-              >
-                发送
-              </a-button>
+              <a-button type="primary" @click="handleSendMessage"> 发送 </a-button>
             </div>
           </div>
         </a-tab-pane>

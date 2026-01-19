@@ -3,8 +3,8 @@ import { ZegoExpressEngine } from 'zego-express-engine-webrtc'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let zg: any = null
 
-// const appID = 941799955
-const appID = 71106815
+const appID = 941799955
+// const appID = 71106815
 const server = 'wss://accesshub-wss.zego.im/accesshub'
 
 export function createZegoExpressEngine() {

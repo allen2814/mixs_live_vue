@@ -501,6 +501,7 @@ const handleProductChange = (value: string | null) => {
     showcaseConfig.value.goods_stock = null
     showcaseConfig.value.goods_price = null
     showcaseConfig.value.goods_cover_url = null
+    showcaseConfig.value.desc = ''
     // 清空红包选项
     redPacketConfig.value.redpacket_id = null
     redPacketConfig.value.redpacket_name = ''
@@ -519,6 +520,7 @@ const handleProductChange = (value: string | null) => {
     showcaseConfig.value.goods_stock = product.goods_stock
     showcaseConfig.value.goods_price = product.goods_price
     showcaseConfig.value.goods_cover_url = product.goods_cover_url || null
+    showcaseConfig.value.desc = product.desc || ''
     // 重新获取红包列表，使用 product.ID 或 product.goods_id
     fetchRedPacketList(product.ID || product.goods_id || null)
   }

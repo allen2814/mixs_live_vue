@@ -50,15 +50,14 @@ export function buildProductPacketMessage(params: {
     goods_id: showcaseConfig.goods_id,
     goods_name: showcaseConfig.goods_name || '',
     goods_stock: showcaseConfig.goods_stock || 0,
-    goods_price:
-      showcaseConfig.goods_price != null ? Number(showcaseConfig.goods_price) + 0.0 : 0.0,
+    goods_price: showcaseConfig.goods_price,
     goods_cover_url: showcaseConfig.goods_cover_url || '',
     desc: showcaseConfig.desc || '',
     // 红包配置
     redpacket_id: redPacketConfig.redpacket_id,
     redpacket_name: redPacketConfig.redpacket_name || '',
     redpacket_cover_url: redPacketConfig.redpacket_cover_url || '',
-    redpacket_total_amount: redPacketConfig.redpacket_total_amount || 0,
+    redpacket_total_amount: redPacketConfig.redpacket_total_amount,
     display_duration: timePartsToSeconds(redPacketConfig.displayDuration),
   }
 

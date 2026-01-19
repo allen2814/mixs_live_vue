@@ -373,6 +373,7 @@ interface ShowcaseConfig {
   goods_price: number | null
   goods_cover_url: string | null
   status: number | string | null
+  desc: string | null
 }
 
 interface RedPacketConfig {
@@ -392,6 +393,7 @@ const showcaseConfig = ref<ShowcaseConfig>({
   goods_price: null,
   goods_cover_url: null,
   status: null,
+  desc: '',
 })
 
 const redPacketConfig = ref<RedPacketConfig>({
@@ -437,6 +439,7 @@ const fetchProductList = async () => {
           goods_stock: item.goods_stock,
           goods_price: item.goods_info?.goods_price,
           goods_cover_url: item.goods_info?.goods_cover_url,
+          desc: item.goods_info?.desc,
         }
         const id = String(goodsInfo.ID)
         const name = goodsInfo.goods_name || ''

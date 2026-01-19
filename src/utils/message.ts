@@ -10,6 +10,7 @@ export interface ShowcaseConfig {
   goods_price: number | null
   status: number | string | null
   goods_cover_url: string | null
+  desc: string | null
 }
 
 /**
@@ -51,6 +52,7 @@ export function buildProductPacketMessage(params: {
     goods_stock: showcaseConfig.goods_stock || 0,
     goods_price: showcaseConfig.goods_price || 0,
     goods_cover_url: showcaseConfig.goods_cover_url || '',
+    desc: showcaseConfig.desc || '',
     // 红包配置
     redpacket_id: redPacketConfig.redpacket_id,
     redpacket_name: redPacketConfig.redpacket_name || '',

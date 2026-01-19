@@ -50,7 +50,8 @@ export function buildProductPacketMessage(params: {
     goods_id: showcaseConfig.goods_id,
     goods_name: showcaseConfig.goods_name || '',
     goods_stock: showcaseConfig.goods_stock || 0,
-    goods_price: showcaseConfig.goods_price || 0,
+    goods_price:
+      showcaseConfig.goods_price != null ? Number(showcaseConfig.goods_price) + 0.0 : 0.0,
     goods_cover_url: showcaseConfig.goods_cover_url || '',
     desc: showcaseConfig.desc || '',
     // 红包配置

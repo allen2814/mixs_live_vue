@@ -45,10 +45,16 @@ export default defineConfig({
       //   rewrite: path => path.replace(/^\/api/, ''),
       // },
       '/api': {
-        target: 'http://121.40.198.105:10018',
+        target: 'http://121.40.198.105:10019',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/api/, ''),
       },
+      // 正式
+      // '/api': {
+      //   target: 'http://121.40.198.105:10020',
+      //   changeOrigin: true,
+      //   rewrite: path => path.replace(/^\/api/, ''),
+      // },
       // '/api': {
       //   target: 'http://api.easyipx.zuidie.net',
       //   changeOrigin: true,

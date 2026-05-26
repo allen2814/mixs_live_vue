@@ -46,3 +46,52 @@ export function parseResolution(resolution: string): [number, number] {
   const parts = resolution.split('x').map(Number)
   return [parts[0] || 1920, parts[1] || 1080]
 }
+
+type VideoSettingsLike = {
+  resolution?: string
+  frameRate?: string | number
+  bitrate?: number | string
+}
+
+/** 构建屏幕共享流配置（说话 + 共享屏幕） */
+export function buildScreenStreamConfig(
+  videoSettings: VideoSettingsLike,
+  defaults: VideoSettingsLike,
+  options: { captureAudio?: boolean } = {}
+) {
+  const [width, height] = parseResolution(
+    videoSettings.resolution || defaults.resolution || '1920x1080'
+  )
+  const frameRate = Number(videoSettings.frameRate) || Number(defaults.frameRate) || 20
+  const bitrate = videoSettings.bitrate || defaults.bitrate || 1000
+
+  return {
+    videoBitrate: {
+      bitrate: bitrate,
+      startBitrate: 'target',
+    },
+    screen: {
+      audio: options.captureAudio !== false,
+      video: {
+        frameRate: frameRate,
+        width: width,
+        height: height,
+        quality: 4,
+      },
+    },
+  }
+}
+
+/** 检测是否存在可用摄像头 */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function hasCameraDevice(zg: any): Promise<boolean> {
+  if (!zg?.enumDevices) {
+    return true
+  }
+  try {
+    const deviceInfo = await zg.enumDevices()
+    return !!(deviceInfo?.cameras?.length)
+  } catch {
+    return true
+  }
+}

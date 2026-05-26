@@ -263,7 +263,14 @@ import {
   TIME_UPDATE_INTERVAL,
   STREAMING_DEBOUNCE_TIME,
 } from './const'
-import { getErrorMessage, formatCurrentTime, isMobileDevice, parseResolution } from './util'
+import {
+  getErrorMessage,
+  formatCurrentTime,
+  isMobileDevice,
+  parseResolution,
+  buildScreenStreamConfig,
+  hasCameraDevice,
+} from './util'
 import './index.css'
 
 const router = useRouter()
@@ -318,10 +325,41 @@ const currentResolution = ref(DEFAULT_VIDEO_SETTINGS.resolution)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const screenStream = ref<any>(null) // 仅用于未推流时的预览
 const isScreenSharing = ref(false)
+/** camera：摄像头流；screen：纯屏幕共享（无摄像头） */
+const streamCaptureMode = ref<'camera' | 'screen'>('camera')
 
 // Material 类型从 MaterialSidebar 导入，这里不再重复定义
 
 const materialList = ref<Material[]>([])
+
+const renderLocalStreamPreview = (stream: any, mirror = false) => {
+  const videoElement = document.querySelector('.video-preview') as HTMLElement
+  if (!videoElement || !stream) {
+    return
+  }
+
+  videoElement.innerHTML = ''
+  const videoContainer = document.createElement('div')
+  videoContainer.id = 'localVideo'
+  videoContainer.style.width = '100%'
+  videoContainer.style.height = '100%'
+  videoElement.appendChild(videoContainer)
+
+  if (stream.playVideo) {
+    stream.playVideo(videoContainer, { mirror, objectFit: 'contain' })
+    return
+  }
+
+  const video = document.createElement('video')
+  video.autoplay = true
+  video.playsInline = true
+  video.style.width = '100%'
+  video.style.height = '100%'
+  video.style.objectFit = 'contain'
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  video.srcObject = (stream as any).getMediaStream?.() || stream
+  videoContainer.appendChild(video)
+}
 
 const handleMaterialAdded = (material: Material) => {
   materialList.value.push(material)
@@ -507,6 +545,11 @@ const handleScreenShare = async () => {
     }
 
     if (isScreenSharing.value) {
+      if (isStreaming.value && streamCaptureMode.value === 'screen') {
+        message.warning('当前为屏幕共享直播模式，无法关闭屏幕共享')
+        return
+      }
+
       // 停止屏幕共享，切换回摄像头
       if (isStreaming.value && localStream && currentStreamID) {
         try {
@@ -587,29 +630,11 @@ const handleScreenShare = async () => {
               const currentVideoSettings =
                 (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
               // 解析分辨率
-              const [width, height] = currentVideoSettings.resolution
-                ? parseResolution(currentVideoSettings.resolution)
-                : parseResolution(DEFAULT_SCREEN_SETTINGS.resolution)
-              const frameRate =
-                Number(currentVideoSettings.frameRate) || Number(DEFAULT_SCREEN_SETTINGS.frameRate)
-              const bitrate = currentVideoSettings.bitrate || DEFAULT_SCREEN_SETTINGS.bitrate
-              // 创建屏幕流配置
-              const screenConfig = {
-                videoBitrate: {
-                  bitrate: bitrate,
-                  startBitrate: 'target',
-                },
-                screen: {
-                  audio: false, // 不使用屏幕音频，保持使用当前音频
-                  video: {
-                    frameRate: frameRate,
-                    width: width,
-                    height: height,
-                    quality: 4,
-                  },
-                },
-              }
-              // 创建屏幕流
+              const screenConfig = buildScreenStreamConfig(
+                currentVideoSettings,
+                DEFAULT_SCREEN_SETTINGS,
+                { captureAudio: false }
+              )
               const tempScreenStream = await zg.createZegoStream(screenConfig)
               // 使用屏幕流调用 startCaptureScreen
               await localStream.startCaptureScreen(tempScreenStream)
@@ -676,63 +701,11 @@ const handleScreenShare = async () => {
         // 从设置中读取视频配置
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
-        // 解析分辨率
-        const [width, height] = currentVideoSettings.resolution
-          ? parseResolution(currentVideoSettings.resolution)
-          : parseResolution(DEFAULT_SCREEN_SETTINGS.resolution)
-        const frameRate =
-          Number(currentVideoSettings.frameRate) || Number(DEFAULT_SCREEN_SETTINGS.frameRate)
-        const bitrate = currentVideoSettings.bitrate || DEFAULT_SCREEN_SETTINGS.bitrate
-        const config = {
-          videoBitrate: {
-            bitrate: bitrate,
-            startBitrate: 'target',
-          },
-          screen: {
-            audio: true,
-            video: {
-              frameRate: frameRate,
-              width: width,
-              height: height,
-              quality: 4,
-            },
-          },
-        }
-
-        // 创建屏幕流
+        const config = buildScreenStreamConfig(currentVideoSettings, DEFAULT_SCREEN_SETTINGS)
         screenStream.value = await zg.createZegoStream(config)
-
-        // 在预览区域显示屏幕流
-        const videoElement = document.querySelector('.video-preview') as HTMLElement
-        if (videoElement && screenStream.value) {
-          // 清空预览区域
-          videoElement.innerHTML = ''
-          const videoContainer = document.createElement('div')
-          videoContainer.id = 'localVideo'
-          videoContainer.style.width = '100%'
-          videoContainer.style.height = '100%'
-          videoElement.appendChild(videoContainer)
-
-          // 使用 ZEGO SDK 的 playVideo 方法播放屏幕流
-          if (screenStream.value.playVideo) {
-            screenStream.value.playVideo(videoContainer, {
-              mirror: false,
-              objectFit: 'contain',
-            })
-          } else {
-            // 降级方案：直接使用 video 元素
-            const video = document.createElement('video')
-            video.autoplay = true
-            video.playsInline = true
-            video.style.width = '100%'
-            video.style.height = '100%'
-            video.style.objectFit = 'contain'
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            video.srcObject = (screenStream.value as any).getMediaStream?.() || screenStream.value
-            videoContainer.appendChild(video)
-          }
+        if (screenStream.value) {
+          renderLocalStreamPreview(screenStream.value, false)
         }
-
         isScreenSharing.value = true
       }
     }
@@ -941,8 +914,12 @@ const handleLogout = () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const zg = (window as any).zg
     if (zg) {
-      // 如果正在推流，停止屏幕采集并切换回摄像头
-      if (isStreaming.value && localStream && currentStreamID) {
+      if (
+        isStreaming.value &&
+        localStream &&
+        currentStreamID &&
+        streamCaptureMode.value === 'camera'
+      ) {
         try {
           if (localStream.stopCaptureScreen) {
             localStream.stopCaptureScreen()
@@ -957,7 +934,6 @@ const handleLogout = () => {
           // 静默处理错误
         }
       }
-      // 如果存在预览用的屏幕流，销毁它
       if (screenStream.value) {
         try {
           zg.destroyStream(screenStream.value)
@@ -967,6 +943,7 @@ const handleLogout = () => {
         }
       }
       isScreenSharing.value = false
+      streamCaptureMode.value = 'camera'
     }
   }
 }
@@ -1015,10 +992,14 @@ const toggleStreaming = async () => {
       }
     }
 
-    // 停止屏幕共享（如果存在）
-    if (isScreenSharing.value && localStream && currentStreamID) {
+    // 摄像头模式下才需要切回摄像头；纯屏幕模式直接销毁流
+    if (
+      isScreenSharing.value &&
+      localStream &&
+      currentStreamID &&
+      streamCaptureMode.value === 'camera'
+    ) {
       try {
-        // 停止屏幕采集并切换回摄像头
         if (localStream.stopCaptureScreen) {
           await localStream.stopCaptureScreen()
         }
@@ -1028,11 +1009,12 @@ const toggleStreaming = async () => {
         if (zg.updatePublishingStream) {
           await zg.updatePublishingStream(currentStreamID, localStream)
         }
-        isScreenSharing.value = false
       } catch {
         // 静默处理错误
       }
     }
+    isScreenSharing.value = false
+    streamCaptureMode.value = 'camera'
     // 清理预览用的屏幕流（如果存在）
     if (screenStream.value) {
       try {
@@ -1100,72 +1082,92 @@ const toggleStreaming = async () => {
     }
   } else {
     try {
-      // 从 window 对象读取视频设置，如果没有则使用默认值
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_VIDEO_SETTINGS
-
-      // 更新当前分辨率显示
-      currentResolution.value = currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
-
-      // 解析分辨率
-      const [width, height] = parseResolution(currentVideoSettings.resolution)
-      const frameRate =
-        Number(currentVideoSettings.frameRate) || Number(DEFAULT_VIDEO_SETTINGS.frameRate)
-      const bitrate = currentVideoSettings.bitrate || DEFAULT_VIDEO_SETTINGS.bitrate
-      const mirror = currentVideoSettings.mirror !== false // 默认 true
-
-      // 创建本地流
-      localStream = await zg.createZegoStream({
-        videoBitrate: bitrate,
-        camera: {
-          video: {
-            width: width,
-            height: height,
-            frameRate: frameRate,
-            quality: 4, // 保持质量设置
-          },
-          audio: {
-            AEC: true, // 回音消除
-            ANS: true, // 噪音抑制
-            AGC: true, // 自动增益控制
-          },
-        },
-      })
-
-      // 将 localStream 和视频设置存储到 window 对象，供 SettingsModal 使用
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(window as any).localStream = localStream
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(window as any).currentVideoSettings = {
-        resolution: currentVideoSettings.resolution,
-        frameRate: String(frameRate),
-        bitrate: bitrate,
-        mirror: mirror,
-      }
+      const screenVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
 
-      // 更新当前分辨率显示
-      currentResolution.value = currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
+      let reuseScreenPreview = false
 
-      // 在预览区域显示
-      const videoElement = document.querySelector('.video-preview') as HTMLElement
-      if (videoElement && localStream) {
-        videoElement.innerHTML = ''
-        const videoContainer = document.createElement('div')
-        videoContainer.id = 'localVideo'
-        videoContainer.style.width = '100%'
-        videoContainer.style.height = '100%'
-        videoElement.appendChild(videoContainer)
+      if (isScreenSharing.value && screenStream.value) {
+        // 已开启屏幕共享预览，直接复用屏幕流开播
+        localStream = screenStream.value
+        screenStream.value = null
+        streamCaptureMode.value = 'screen'
+        currentResolution.value =
+          screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+        reuseScreenPreview = true
+      } else {
+        const cameraAvailable = await hasCameraDevice(zg)
 
-        if (localStream.playVideo) {
-          localStream.playVideo(videoContainer, {
-            mirror: mirror,
-            objectFit: 'contain',
-          })
+        if (!cameraAvailable) {
+          message.info('未检测到摄像头，将以屏幕共享模式开播')
+          localStream = await zg.createZegoStream(
+            buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+          )
+          streamCaptureMode.value = 'screen'
+          isScreenSharing.value = true
+          currentResolution.value =
+            screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+        } else {
+          const [width, height] = parseResolution(currentVideoSettings.resolution)
+          const frameRate =
+            Number(currentVideoSettings.frameRate) || Number(DEFAULT_VIDEO_SETTINGS.frameRate)
+          const bitrate = currentVideoSettings.bitrate || DEFAULT_VIDEO_SETTINGS.bitrate
+          const mirror = currentVideoSettings.mirror !== false
+
+          try {
+            localStream = await zg.createZegoStream({
+              videoBitrate: bitrate,
+              camera: {
+                video: {
+                  width: width,
+                  height: height,
+                  frameRate: frameRate,
+                  quality: 4,
+                },
+                audio: {
+                  AEC: true,
+                  ANS: true,
+                  AGC: true,
+                },
+              },
+            })
+            streamCaptureMode.value = 'camera'
+            currentResolution.value =
+              currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
+
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            ;(window as any).currentVideoSettings = {
+              resolution: currentVideoSettings.resolution,
+              frameRate: String(frameRate),
+              bitrate: bitrate,
+              mirror: mirror,
+            }
+            renderLocalStreamPreview(localStream, mirror)
+          } catch {
+            message.info('摄像头不可用，将以屏幕共享模式开播')
+            localStream = await zg.createZegoStream(
+              buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+            )
+            streamCaptureMode.value = 'screen'
+            isScreenSharing.value = true
+            currentResolution.value =
+              screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+          }
         }
       }
 
-      // 如果已选中图片素材，应用虚拟背景
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(window as any).localStream = localStream
+
+      if (!reuseScreenPreview && streamCaptureMode.value === 'screen') {
+        renderLocalStreamPreview(localStream, false)
+      }
+
+      // 虚拟背景仅适用于摄像头模式
       if (
+        streamCaptureMode.value === 'camera' &&
         selectedMaterial.value?.type === 'image' &&
         'url' in selectedMaterial.value &&
         selectedMaterial.value.url
@@ -1251,8 +1253,21 @@ const toggleStreaming = async () => {
           }
         }
       }
-    } catch {
-      // 静默处理错误
+    } catch (error) {
+      const errorMessage = getErrorMessage(error)
+      console.error('开始直播失败:', errorMessage)
+      message.error('开始直播失败，请检查设备权限或先开启屏幕共享')
+      if (localStream) {
+        try {
+          zg.destroyStream(localStream)
+        } catch {
+          // 静默处理错误
+        }
+        localStream = null
+      }
+      screenStream.value = null
+      isScreenSharing.value = false
+      streamCaptureMode.value = 'camera'
     }
   }
 }
@@ -1290,10 +1305,13 @@ const cleanupResources = async () => {
         currentStreamID = ''
       }
 
-      // 停止屏幕共享
-      if (isScreenSharing.value && localStream && currentStreamID) {
+      if (
+        isScreenSharing.value &&
+        localStream &&
+        currentStreamID &&
+        streamCaptureMode.value === 'camera'
+      ) {
         try {
-          // 停止屏幕采集并切换回摄像头
           if (localStream.stopCaptureScreen) {
             await localStream.stopCaptureScreen()
           }
@@ -1303,12 +1321,10 @@ const cleanupResources = async () => {
           if (zg.updatePublishingStream) {
             await zg.updatePublishingStream(currentStreamID, localStream)
           }
-          isScreenSharing.value = false
         } catch {
           // 静默处理错误
         }
       }
-      // 清理预览用的屏幕流（如果存在）
       if (screenStream.value) {
         try {
           zg.destroyStream(screenStream.value)
@@ -1317,6 +1333,8 @@ const cleanupResources = async () => {
           // 静默处理错误
         }
       }
+      isScreenSharing.value = false
+      streamCaptureMode.value = 'camera'
 
       // 发送离开房间的广播消息
       try {
@@ -1367,10 +1385,13 @@ const cleanupStreamingSync = () => {
       zg.stopPublishingStream(currentStreamID)
       zg.destroyStream(localStream)
     }
-    // 停止屏幕共享
-    if (isScreenSharing.value && localStream && currentStreamID) {
+    if (
+      isScreenSharing.value &&
+      localStream &&
+      currentStreamID &&
+      streamCaptureMode.value === 'camera'
+    ) {
       try {
-        // 停止屏幕采集并切换回摄像头
         if (localStream.stopCaptureScreen) {
           localStream.stopCaptureScreen()
         }
@@ -1381,7 +1402,6 @@ const cleanupStreamingSync = () => {
         // 静默处理错误
       }
     }
-    // 清理预览用的屏幕流（如果存在）
     if (screenStream.value) {
       try {
         zg.destroyStream(screenStream.value)
@@ -1390,6 +1410,8 @@ const cleanupStreamingSync = () => {
         // 静默处理错误
       }
     }
+    isScreenSharing.value = false
+    streamCaptureMode.value = 'camera'
     // 退出直播间
     const roomID = roomStore.roomID
     if (roomID) {
@@ -1621,11 +1643,9 @@ onUnmounted(() => {
     }
   }
 
-  // 清理屏幕共享
   if (isScreenSharing.value) {
     try {
-      // 如果正在推流，停止屏幕采集并切换回摄像头
-      if (localStream && currentStreamID) {
+      if (localStream && currentStreamID && streamCaptureMode.value === 'camera') {
         try {
           if (localStream.stopCaptureScreen) {
             localStream.stopCaptureScreen()
@@ -1637,7 +1657,6 @@ onUnmounted(() => {
           // 静默处理错误
         }
       }
-      // 清理预览用的屏幕流（如果存在）
       if (screenStream.value) {
         try {
           zg.destroyStream(screenStream.value)
@@ -1647,6 +1666,7 @@ onUnmounted(() => {
         }
       }
       isScreenSharing.value = false
+      streamCaptureMode.value = 'camera'
     } catch {
       // 静默处理错误
     }

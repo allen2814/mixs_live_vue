@@ -148,8 +148,6 @@ import {
   UserOutlined,
   DownOutlined,
   LogoutOutlined,
-  MobileOutlined,
-  MailOutlined,
   ClockCircleOutlined,
   EyeOutlined,
 } from '@ant-design/icons-vue'

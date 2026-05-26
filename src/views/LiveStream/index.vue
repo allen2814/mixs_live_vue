@@ -236,8 +236,6 @@ import {
   StarOutlined,
   UserOutlined,
   DownOutlined,
-  MobileOutlined,
-  MailOutlined,
   LogoutOutlined,
   CameraOutlined,
 } from '@ant-design/icons-vue'

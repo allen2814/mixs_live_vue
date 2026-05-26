@@ -23,7 +23,7 @@
               <template #icon>
                 <ReloadOutlined />
               </template>
-              <span>同步</span>
+              <span>刷新列表</span>
             </a-button>
 
             <!-- 用户信息下拉菜单 -->

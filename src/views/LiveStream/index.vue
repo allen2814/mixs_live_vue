@@ -61,7 +61,7 @@
             </div>
             <template #overlay>
               <a-menu class="user-dropdown-menu">
-                <div class="user-info-item">
+                <!-- <div class="user-info-item">
                   <div class="user-info-content">
                     <a-avatar :size="48" class="user-avatar-large">
                       <template #icon>
@@ -82,8 +82,8 @@
                       </div>
                     </div>
                   </div>
-                </div>
-                <a-menu-divider />
+                </div> -->
+                <!-- <a-menu-divider /> -->
                 <a-menu-item class="logout-item" @click="handleUserLogout">
                   <LogoutOutlined class="logout-icon" />
                   <span class="logout-text">退出登录</span>
@@ -282,6 +282,8 @@ const volume = ref(50)
 const currentTime = ref('')
 const recordStatus = ref<'1' | '2'>(RECORD_STATUS.OFF)
 const lastStreamingClickTime = ref(0) // 记录上次点击开始直播的时间，用于防抖
+
+console.log(userInfoStore.userInfo, 'userInfoStore.userInfo')
 
 // 监听音量变化，控制播放音量
 watch(volume, (newVolume: number) => {

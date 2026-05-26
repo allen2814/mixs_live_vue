@@ -34,12 +34,14 @@
                     <UserOutlined />
                   </template>
                 </a-avatar>
-                <span class="username-text">{{ userInfoStore.userInfo?.username || '用户' }}</span>
+                <span class="username-text">{{
+                  userInfoStore.userInfo?.username || '班主任'
+                }}</span>
                 <DownOutlined class="dropdown-icon" />
               </div>
               <template #overlay>
                 <a-menu class="user-dropdown-menu">
-                  <div class="user-info-item">
+                  <!-- <div class="user-info-item">
                     <div class="user-info-content">
                       <a-avatar :size="48" class="user-avatar-large">
                         <template #icon>
@@ -60,8 +62,8 @@
                         </div>
                       </div>
                     </div>
-                  </div>
-                  <a-menu-divider />
+                  </div> -->
+                  <!-- <a-menu-divider /> -->
                   <a-menu-item class="logout-item" @click="handleUserLogout">
                     <LogoutOutlined class="logout-icon" />
                     <span class="logout-text">退出登录</span>

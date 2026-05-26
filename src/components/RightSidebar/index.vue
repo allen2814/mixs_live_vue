@@ -62,7 +62,20 @@
           <div class="marketing-section">
             <!-- 橱窗配置和红包配置合并 -->
             <div class="config-module">
-              <h4 class="module-title">橱窗配置</h4>
+              <div class="module-header">
+                <h4 class="module-title">橱窗配置</h4>
+                <a-button
+                  type="text"
+                  size="small"
+                  class="icon-btn"
+                  :loading="showcaseRefreshing"
+                  @click="handleRefreshShowcase"
+                >
+                  <template #icon>
+                    <ReloadOutlined />
+                  </template>
+                </a-button>
+              </div>
               <div class="config-content">
                 <div class="config-item">
                   <label class="config-label">关联商品</label>
@@ -99,7 +112,20 @@
 
             <!-- 红包配置 -->
             <div class="config-module">
-              <h4 class="module-title">红包配置</h4>
+              <div class="module-header">
+                <h4 class="module-title">红包配置</h4>
+                <a-button
+                  type="text"
+                  size="small"
+                  class="icon-btn"
+                  :loading="redPacketRefreshing"
+                  @click="handleRefreshRedPacket"
+                >
+                  <template #icon>
+                    <ReloadOutlined />
+                  </template>
+                </a-button>
+              </div>
               <div class="config-content">
                 <div class="config-item">
                   <label class="config-label">关联红包</label>
@@ -413,11 +439,14 @@ const productDataMap = ref<Map<string, ProductItem>>(new Map())
 const redPacketOptions = ref<Array<{ label: string; value: string; data: RedPacketItem }>>([])
 const redPacketDataMap = ref<Map<string, RedPacketItem>>(new Map())
 
+const showcaseRefreshing = ref(false)
+const redPacketRefreshing = ref(false)
+
 // 获取商品列表
-const fetchProductList = async () => {
+const fetchProductList = async (): Promise<boolean> => {
   if (!roomStore.roomID) {
     console.error('房间ID不存在')
-    return
+    return false
   }
   try {
     const response = (await getGoodsList(roomStore.roomID)) as unknown as {
@@ -450,18 +479,21 @@ const fetchProductList = async () => {
           data: goodsInfo,
         }
       })
+      return true
     }
+    return false
   } catch (error) {
     console.error('获取商品列表失败:', error)
+    return false
   }
 }
 
 // 获取红包列表（根据商品筛选）
-const fetchRedPacketList = async (productId: string | number | null) => {
+const fetchRedPacketList = async (productId: string | number | null): Promise<boolean> => {
   if (!productId) {
     redPacketOptions.value = []
     redPacketDataMap.value.clear()
-    return
+    return false
   }
   try {
     const response = (await getRedPacketListByGoods(productId)) as unknown as {
@@ -481,14 +513,53 @@ const fetchRedPacketList = async (productId: string | number | null) => {
           data: item,
         }
       })
-    } else {
-      redPacketOptions.value = []
-      redPacketDataMap.value.clear()
+      return true
     }
+    redPacketOptions.value = []
+    redPacketDataMap.value.clear()
+    return false
   } catch (error) {
     console.error('获取红包列表失败:', error)
     redPacketOptions.value = []
     redPacketDataMap.value.clear()
+    return false
+  }
+}
+
+const handleRefreshShowcase = async () => {
+  if (!roomStore.roomID) {
+    message.warning('房间ID不存在')
+    return
+  }
+  showcaseRefreshing.value = true
+  try {
+    const success = await fetchProductList()
+    if (success) {
+      message.success('商品列表已刷新')
+    } else {
+      message.error('刷新商品列表失败')
+    }
+  } finally {
+    showcaseRefreshing.value = false
+  }
+}
+
+const handleRefreshRedPacket = async () => {
+  const productId = showcaseConfig.value.goods_id
+  if (!productId) {
+    message.warning('请先选择关联商品')
+    return
+  }
+  redPacketRefreshing.value = true
+  try {
+    const success = await fetchRedPacketList(productId)
+    if (success) {
+      message.success('红包列表已刷新')
+    } else {
+      message.error('刷新红包列表失败')
+    }
+  } finally {
+    redPacketRefreshing.value = false
   }
 }
 

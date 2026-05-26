@@ -448,6 +448,21 @@
   padding: 16px;
 }
 
+.module-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2f3e;
+}
+
+.module-header .module-title {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 .module-title {
   color: #fff;
   font-size: 14px;

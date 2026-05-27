@@ -126,7 +126,17 @@
               </template>
             </a-button>
           </a-space>
-          <a-space size="middle">
+          <a-space size="middle" wrap>
+            <div v-if="!isStreaming" class="screen-audio-mode">
+              <span class="screen-audio-mode-label">屏幕直播音频</span>
+              <a-select
+                v-model:value="screenAudioMode"
+                class="screen-audio-mode-select"
+                :disabled="isStreaming"
+                :options="screenAudioModeOptions"
+                @change="handleScreenAudioModeChange"
+              />
+            </div>
             <a-button type="default" class="control-btn" @click="handleLeaveRoom">
               <div class="flex items-center gap-2">
                 <span>离开直播间</span>
@@ -255,7 +265,10 @@ import type { RecordResponse } from '@/api'
 import {
   DEFAULT_VIDEO_SETTINGS,
   DEFAULT_SCREEN_SETTINGS,
+  SCREEN_AUDIO_MODE,
+  DEFAULT_SCREEN_AUDIO_MODE,
   RECORD_STATUS,
+  type ScreenAudioMode,
   ZEGO_RETRY_CONFIG,
   RESOLUTION_CHECK_INTERVAL,
   TIME_UPDATE_INTERVAL,
@@ -333,9 +346,27 @@ const isScreenSharing = ref(false)
 /** camera：摄像头流；screen：纯屏幕共享（无摄像头） */
 const streamCaptureMode = ref<'camera' | 'screen'>('camera')
 
+const screenAudioMode = ref<ScreenAudioMode>(DEFAULT_SCREEN_AUDIO_MODE)
+const screenAudioModeOptions = [
+  { label: '仅主播声音', value: SCREEN_AUDIO_MODE.HOST_ONLY },
+  { label: '系统声+主播声音', value: SCREEN_AUDIO_MODE.HOST_AND_SYSTEM },
+]
+
+const getScreenLiveStreamOptions = () => ({
+  captureScreenAudio: screenAudioMode.value === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM,
+})
+
 // Material 类型从 MaterialSidebar 导入，这里不再重复定义
 
 const materialList = ref<Material[]>([])
+
+const handleScreenAudioModeChange = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(window as any).screenAudioMode = screenAudioMode.value
+  if (isScreenSharing.value && !isStreaming.value) {
+    message.info('音频模式已更改，请重新点击「屏幕共享」后生效')
+  }
+}
 
 const destroyScreenPreviewStreams = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -717,7 +748,8 @@ const handleScreenShare = async () => {
         const previewResult = await createScreenLiveStream(
           zg,
           currentVideoSettings,
-          DEFAULT_SCREEN_SETTINGS
+          DEFAULT_SCREEN_SETTINGS,
+          getScreenLiveStreamOptions()
         )
         screenStream.value = previewResult.localStream
         screenStreamAux.value = previewResult.auxiliaryScreenStream ?? null
@@ -1092,7 +1124,8 @@ const toggleStreaming = async () => {
         const liveResult = await createScreenLiveStream(
           zg,
           screenVideoSettings,
-          DEFAULT_SCREEN_SETTINGS
+          DEFAULT_SCREEN_SETTINGS,
+          getScreenLiveStreamOptions()
         )
         localStream = liveResult.localStream
         screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1108,7 +1141,8 @@ const toggleStreaming = async () => {
           const liveResult = await createScreenLiveStream(
             zg,
             screenVideoSettings,
-            DEFAULT_SCREEN_SETTINGS
+            DEFAULT_SCREEN_SETTINGS,
+            getScreenLiveStreamOptions()
           )
           localStream = liveResult.localStream
           screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1157,7 +1191,8 @@ const toggleStreaming = async () => {
             const liveResult = await createScreenLiveStream(
               zg,
               screenVideoSettings,
-              DEFAULT_SCREEN_SETTINGS
+              DEFAULT_SCREEN_SETTINGS,
+              getScreenLiveStreamOptions()
             )
             localStream = liveResult.localStream
             screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1167,6 +1202,13 @@ const toggleStreaming = async () => {
               screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
           }
         }
+      }
+
+      if (
+        streamCaptureMode.value === 'screen' &&
+        screenAudioMode.value === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM
+      ) {
+        message.info('请在共享屏幕弹窗中勾选「共享系统音频」或「共享标签页音频」')
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1473,6 +1515,15 @@ onMounted(async () => {
   const currentVideoSettings = (window as any).currentVideoSettings
   if (currentVideoSettings?.resolution) {
     currentResolution.value = currentVideoSettings.resolution
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const savedScreenAudioMode = (window as any).screenAudioMode as ScreenAudioMode | undefined
+  if (
+    savedScreenAudioMode === SCREEN_AUDIO_MODE.HOST_ONLY ||
+    savedScreenAudioMode === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM
+  ) {
+    screenAudioMode.value = savedScreenAudioMode
   }
 
   // 从 store 中获取 roomId、userID 和 token

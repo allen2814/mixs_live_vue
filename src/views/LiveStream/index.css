@@ -292,6 +292,32 @@
   align-items: center;
 }
 
+.screen-audio-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: #252a3a;
+  border: 1px solid #2a2f3e;
+  border-radius: 6px;
+}
+
+.screen-audio-mode-label {
+  color: #8c8c8c;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.screen-audio-mode-select {
+  min-width: 168px;
+}
+
+.screen-audio-mode-select :deep(.ant-select-selector) {
+  background: #1a1f2e !important;
+  border-color: #2a2f3e !important;
+  color: #fff !important;
+}
+
 .control-btn {
   background: #252a3a;
   border-color: #2a2f3e;

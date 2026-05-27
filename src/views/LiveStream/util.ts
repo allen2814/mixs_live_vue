@@ -121,8 +121,13 @@ export type ScreenLiveStreamResult = {
   auxiliaryScreenStream?: any
 }
 
+export type CreateScreenLiveStreamOptions = {
+  /** 是否采集屏幕系统声音（与麦克风叠加） */
+  captureScreenAudio?: boolean
+}
+
 /**
- * 创建屏幕共享直播流（麦克风 + 屏幕）
+ * 创建屏幕共享直播流（麦克风 + 屏幕，可选系统声）
  * ZEGO 规定 createZegoStream 只能选 camera / screen / custom 之一，
  * 因此先创建纯麦克风流，再 startCaptureScreen 附加屏幕画面。
  */
@@ -130,11 +135,14 @@ export type ScreenLiveStreamResult = {
 export async function createScreenLiveStream(
   zg: any,
   videoSettings: VideoSettingsLike,
-  defaults: VideoSettingsLike
+  defaults: VideoSettingsLike,
+  options: CreateScreenLiveStreamOptions = {}
 ): Promise<ScreenLiveStreamResult> {
   if (!zg?.createZegoStream) {
     throw new Error('ZEGO SDK 未初始化')
   }
+
+  const captureScreenAudio = options.captureScreenAudio ?? false
 
   const localStream = await zg.createZegoStream({
     camera: {
@@ -145,16 +153,25 @@ export async function createScreenLiveStream(
 
   let auxiliaryScreenStream: any = undefined
 
+  const attachScreenCapture = async () => {
+    const screenConfig = buildScreenStreamConfig(videoSettings, defaults, {
+      captureScreenAudio,
+    })
+    auxiliaryScreenStream = await zg.createZegoStream(screenConfig)
+    await localStream.startCaptureScreen(auxiliaryScreenStream)
+  }
+
   try {
     if (localStream.startCaptureScreen) {
-      try {
-        await localStream.startCaptureScreen()
-      } catch {
-        const screenConfig = buildScreenStreamConfig(videoSettings, defaults, {
-          captureScreenAudio: false,
-        })
-        auxiliaryScreenStream = await zg.createZegoStream(screenConfig)
-        await localStream.startCaptureScreen(auxiliaryScreenStream)
+      if (captureScreenAudio) {
+        // 系统声模式：使用带 audio 的屏幕流，浏览器共享弹窗需勾选系统音频
+        await attachScreenCapture()
+      } else {
+        try {
+          await localStream.startCaptureScreen()
+        } catch {
+          await attachScreenCapture()
+        }
       }
     }
     return { localStream, auxiliaryScreenStream }

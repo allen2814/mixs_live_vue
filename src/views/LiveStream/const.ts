@@ -13,6 +13,18 @@ export const DEFAULT_SCREEN_SETTINGS = {
   bitrate: 1000,
 }
 
+/** 屏幕直播音频模式 */
+export const SCREEN_AUDIO_MODE = {
+  /** 仅主播麦克风 */
+  HOST_ONLY: 'host_only',
+  /** 系统声音 + 主播麦克风 */
+  HOST_AND_SYSTEM: 'host_and_system',
+} as const
+
+export type ScreenAudioMode = (typeof SCREEN_AUDIO_MODE)[keyof typeof SCREEN_AUDIO_MODE]
+
+export const DEFAULT_SCREEN_AUDIO_MODE = SCREEN_AUDIO_MODE.HOST_ONLY
+
 // 录制状态
 export const RECORD_STATUS = {
   ON: '1' as const,

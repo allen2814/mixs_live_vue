@@ -263,10 +263,13 @@ import {
 } from './const'
 import {
   getErrorMessage,
+  getZegoErrorMessage,
   formatCurrentTime,
   isMobileDevice,
   parseResolution,
   buildScreenStreamConfig,
+  createScreenLiveStream,
+  destroyScreenLiveStreams,
   hasCameraDevice,
 } from './util'
 import './index.css'
@@ -324,6 +327,8 @@ const currentResolution = ref(DEFAULT_VIDEO_SETTINGS.resolution)
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const screenStream = ref<any>(null) // 仅用于未推流时的预览
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const screenStreamAux = ref<any>(null) // startCaptureScreen 附带的辅助屏幕流
 const isScreenSharing = ref(false)
 /** camera：摄像头流；screen：纯屏幕共享（无摄像头） */
 const streamCaptureMode = ref<'camera' | 'screen'>('camera')
@@ -331,6 +336,14 @@ const streamCaptureMode = ref<'camera' | 'screen'>('camera')
 // Material 类型从 MaterialSidebar 导入，这里不再重复定义
 
 const materialList = ref<Material[]>([])
+
+const destroyScreenPreviewStreams = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  destroyScreenLiveStreams(zg, screenStream.value, screenStreamAux.value)
+  screenStream.value = null
+  screenStreamAux.value = null
+}
 
 const renderLocalStreamPreview = (stream: any, mirror = false) => {
   const videoElement = document.querySelector('.video-preview') as HTMLElement
@@ -595,7 +608,7 @@ const handleScreenShare = async () => {
           }
         }
       } else {
-        // 清理预览区域
+        destroyScreenPreviewStreams()
         const videoElement = document.querySelector('.video-preview') as HTMLElement
         if (videoElement) {
           videoElement.innerHTML = '<div class="video-placeholder"><span>直播预览区域</span></div>'
@@ -633,7 +646,7 @@ const handleScreenShare = async () => {
               const screenConfig = buildScreenStreamConfig(
                 currentVideoSettings,
                 DEFAULT_SCREEN_SETTINGS,
-                { captureScreenAudio: false, captureMicrophone: false }
+                { captureScreenAudio: false }
               )
               const tempScreenStream = await zg.createZegoStream(screenConfig)
               // 使用屏幕流调用 startCaptureScreen
@@ -701,11 +714,14 @@ const handleScreenShare = async () => {
         // 从设置中读取视频配置
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
-        const config = buildScreenStreamConfig(currentVideoSettings, DEFAULT_SCREEN_SETTINGS)
-        screenStream.value = await zg.createZegoStream(config)
-        if (screenStream.value) {
-          renderLocalStreamPreview(screenStream.value, false)
-        }
+        const previewResult = await createScreenLiveStream(
+          zg,
+          currentVideoSettings,
+          DEFAULT_SCREEN_SETTINGS
+        )
+        screenStream.value = previewResult.localStream
+        screenStreamAux.value = previewResult.auxiliaryScreenStream ?? null
+        renderLocalStreamPreview(screenStream.value, false)
         isScreenSharing.value = true
       }
     }
@@ -934,14 +950,7 @@ const handleLogout = () => {
           // 静默处理错误
         }
       }
-      if (screenStream.value) {
-        try {
-          zg.destroyStream(screenStream.value)
-          screenStream.value = null
-        } catch {
-          // 静默处理错误
-        }
-      }
+      destroyScreenPreviewStreams()
       isScreenSharing.value = false
       streamCaptureMode.value = 'camera'
     }
@@ -1015,37 +1024,26 @@ const toggleStreaming = async () => {
     }
     isScreenSharing.value = false
     streamCaptureMode.value = 'camera'
-    // 清理预览用的屏幕流（如果存在）
-    if (screenStream.value) {
-      try {
-        zg.destroyStream(screenStream.value)
-        screenStream.value = null
-      } catch {
-        // 静默处理错误
-      }
-    }
+    destroyScreenPreviewStreams()
 
     // 停止主推流
     if (localStream) {
       try {
-        // 如果有推流ID，先停止推流
         if (currentStreamID) {
           zg.stopPublishingStream(currentStreamID)
         }
-        // 清除虚拟背景（如果存在）
         try {
           await clearVirtualBackground()
         } catch (error: unknown) {
-          // 如果清除虚拟背景失败（可能是未安装高级模块），忽略错误
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const err = error as any
           if (err?.msg?.includes('advanced module')) {
-            // 忽略"should install advanced module"错误
+            // 忽略
           }
         }
-        // 销毁流
-        zg.destroyStream(localStream)
+        destroyScreenLiveStreams(zg, localStream, screenStreamAux.value)
         localStream = null
+        screenStreamAux.value = null
         currentStreamID = ''
       } catch {
         // 静默处理错误
@@ -1090,16 +1088,14 @@ const toggleStreaming = async () => {
       let reuseScreenPreview = false
 
       if (isScreenSharing.value && screenStream.value) {
-        // 预览流可能未包含麦克风，开播前重建以确保采集麦克风
-        try {
-          zg.destroyStream(screenStream.value)
-        } catch {
-          // 静默处理错误
-        }
-        screenStream.value = null
-        localStream = await zg.createZegoStream(
-          buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+        destroyScreenPreviewStreams()
+        const liveResult = await createScreenLiveStream(
+          zg,
+          screenVideoSettings,
+          DEFAULT_SCREEN_SETTINGS
         )
+        localStream = liveResult.localStream
+        screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
         streamCaptureMode.value = 'screen'
         currentResolution.value =
           screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
@@ -1109,9 +1105,13 @@ const toggleStreaming = async () => {
 
         if (!cameraAvailable) {
           message.info('未检测到摄像头，将以屏幕共享模式开播')
-          localStream = await zg.createZegoStream(
-            buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+          const liveResult = await createScreenLiveStream(
+            zg,
+            screenVideoSettings,
+            DEFAULT_SCREEN_SETTINGS
           )
+          localStream = liveResult.localStream
+          screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
           streamCaptureMode.value = 'screen'
           isScreenSharing.value = true
           currentResolution.value =
@@ -1154,9 +1154,13 @@ const toggleStreaming = async () => {
             renderLocalStreamPreview(localStream, mirror)
           } catch {
             message.info('摄像头不可用，将以屏幕共享模式开播')
-            localStream = await zg.createZegoStream(
-              buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+            const liveResult = await createScreenLiveStream(
+              zg,
+              screenVideoSettings,
+              DEFAULT_SCREEN_SETTINGS
             )
+            localStream = liveResult.localStream
+            screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
             streamCaptureMode.value = 'screen'
             isScreenSharing.value = true
             currentResolution.value =
@@ -1261,18 +1265,12 @@ const toggleStreaming = async () => {
         }
       }
     } catch (error) {
-      const errorMessage = getErrorMessage(error)
-      console.error('开始直播失败:', errorMessage)
-      message.error('开始直播失败，请检查设备权限或先开启屏幕共享')
-      if (localStream) {
-        try {
-          zg.destroyStream(localStream)
-        } catch {
-          // 静默处理错误
-        }
-        localStream = null
-      }
+      console.error('开始直播失败:', error)
+      message.error(`开始直播失败：${getZegoErrorMessage(error)}`)
+      destroyScreenLiveStreams(zg, localStream, screenStreamAux.value)
+      localStream = null
       screenStream.value = null
+      screenStreamAux.value = null
       isScreenSharing.value = false
       streamCaptureMode.value = 'camera'
     }
@@ -1307,8 +1305,9 @@ const cleanupResources = async () => {
         } catch {
           // 静默处理错误
         }
-        zg.destroyStream(localStream)
+        destroyScreenLiveStreams(zg, localStream, screenStreamAux.value)
         localStream = null
+        screenStreamAux.value = null
         currentStreamID = ''
       }
 
@@ -1332,14 +1331,7 @@ const cleanupResources = async () => {
           // 静默处理错误
         }
       }
-      if (screenStream.value) {
-        try {
-          zg.destroyStream(screenStream.value)
-          screenStream.value = null
-        } catch {
-          // 静默处理错误
-        }
-      }
+      destroyScreenPreviewStreams()
       isScreenSharing.value = false
       streamCaptureMode.value = 'camera'
 
@@ -1390,7 +1382,9 @@ const cleanupStreamingSync = () => {
     // 停止主推流
     if (localStream && currentStreamID) {
       zg.stopPublishingStream(currentStreamID)
-      zg.destroyStream(localStream)
+      destroyScreenLiveStreams(zg, localStream, screenStreamAux.value)
+      localStream = null
+      screenStreamAux.value = null
     }
     if (
       isScreenSharing.value &&
@@ -1409,14 +1403,7 @@ const cleanupStreamingSync = () => {
         // 静默处理错误
       }
     }
-    if (screenStream.value) {
-      try {
-        zg.destroyStream(screenStream.value)
-        screenStream.value = null
-      } catch {
-        // 静默处理错误
-      }
-    }
+    destroyScreenPreviewStreams()
     isScreenSharing.value = false
     streamCaptureMode.value = 'camera'
     // 退出直播间
@@ -1642,42 +1629,18 @@ onUnmounted(() => {
       if (currentStreamID) {
         zg.stopPublishingStream(currentStreamID)
       }
-      zg.destroyStream(localStream)
+      destroyScreenLiveStreams(zg, localStream, screenStreamAux.value)
       localStream = null
+      screenStreamAux.value = null
       currentStreamID = ''
     } catch {
       // 静默处理错误
     }
   }
 
-  if (isScreenSharing.value) {
-    try {
-      if (localStream && currentStreamID && streamCaptureMode.value === 'camera') {
-        try {
-          if (localStream.stopCaptureScreen) {
-            localStream.stopCaptureScreen()
-          }
-          if (localStream.startCaptureCamera) {
-            localStream.startCaptureCamera()
-          }
-        } catch {
-          // 静默处理错误
-        }
-      }
-      if (screenStream.value) {
-        try {
-          zg.destroyStream(screenStream.value)
-          screenStream.value = null
-        } catch {
-          // 静默处理错误
-        }
-      }
-      isScreenSharing.value = false
-      streamCaptureMode.value = 'camera'
-    } catch {
-      // 静默处理错误
-    }
-  }
+  destroyScreenPreviewStreams()
+  isScreenSharing.value = false
+  streamCaptureMode.value = 'camera'
 
   // 退出直播间
   if (zg && roomStore.roomID) {

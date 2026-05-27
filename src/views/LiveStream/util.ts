@@ -15,6 +15,23 @@ export function getErrorMessage(error: unknown): string {
   }
 }
 
+/** 提取 ZEGO SDK 错误信息 */
+export function getZegoErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const e = error as Record<string, unknown>
+    if (typeof e.msg === 'string' && e.msg) {
+      return e.code !== undefined ? `${e.msg}（${e.code}）` : e.msg
+    }
+    if (typeof e.message === 'string' && e.message) {
+      return e.code !== undefined ? `${e.message}（${e.code}）` : e.message
+    }
+    if (e.code !== undefined) {
+      return `错误码 ${e.code}`
+    }
+  }
+  return getErrorMessage(error)
+}
+
 /**
  * 更新当前时间字符串
  */
@@ -56,8 +73,6 @@ type VideoSettingsLike = {
 export type ScreenStreamOptions = {
   /** 采集屏幕系统/标签页声音（浏览器共享时可勾选） */
   captureScreenAudio?: boolean
-  /** 采集麦克风（说话），屏幕共享直播默认开启 */
-  captureMicrophone?: boolean
   /** @deprecated 请使用 captureScreenAudio */
   captureAudio?: boolean
 }
@@ -74,12 +89,9 @@ export function buildScreenStreamConfig(
   const frameRate = Number(videoSettings.frameRate) || Number(defaults.frameRate) || 20
   const bitrate = videoSettings.bitrate || defaults.bitrate || 1000
 
-  const captureScreenAudio =
-    options.captureScreenAudio ?? options.captureAudio ?? false
-  const captureMicrophone = options.captureMicrophone ?? true
+  const captureScreenAudio = options.captureScreenAudio ?? options.captureAudio ?? false
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const config: Record<string, any> = {
+  return {
     videoBitrate: {
       bitrate: bitrate,
       startBitrate: 'target',
@@ -94,20 +106,90 @@ export function buildScreenStreamConfig(
       },
     },
   }
+}
 
-  // 麦克风单独从 camera.audio 采集；screen.audio 是系统声音，不能替代麦克风
-  if (captureMicrophone) {
-    config.camera = {
-      video: false,
-      audio: {
-        AEC: true,
-        ANS: true,
-        AGC: true,
-      },
-    }
+const MIC_AUDIO_CONFIG = {
+  AEC: true,
+  ANS: true,
+  AGC: true,
+}
+
+export type ScreenLiveStreamResult = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  localStream: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  auxiliaryScreenStream?: any
+}
+
+/**
+ * 创建屏幕共享直播流（麦克风 + 屏幕）
+ * ZEGO 规定 createZegoStream 只能选 camera / screen / custom 之一，
+ * 因此先创建纯麦克风流，再 startCaptureScreen 附加屏幕画面。
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function createScreenLiveStream(
+  zg: any,
+  videoSettings: VideoSettingsLike,
+  defaults: VideoSettingsLike
+): Promise<ScreenLiveStreamResult> {
+  if (!zg?.createZegoStream) {
+    throw new Error('ZEGO SDK 未初始化')
   }
 
-  return config
+  const localStream = await zg.createZegoStream({
+    camera: {
+      video: false,
+      audio: MIC_AUDIO_CONFIG,
+    },
+  })
+
+  let auxiliaryScreenStream: any = undefined
+
+  try {
+    if (localStream.startCaptureScreen) {
+      try {
+        await localStream.startCaptureScreen()
+      } catch {
+        const screenConfig = buildScreenStreamConfig(videoSettings, defaults, {
+          captureScreenAudio: false,
+        })
+        auxiliaryScreenStream = await zg.createZegoStream(screenConfig)
+        await localStream.startCaptureScreen(auxiliaryScreenStream)
+      }
+    }
+    return { localStream, auxiliaryScreenStream }
+  } catch (error) {
+    destroyScreenLiveStreams(zg, localStream, auxiliaryScreenStream)
+    throw error
+  }
+}
+
+/** 销毁屏幕直播相关流 */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function destroyScreenLiveStreams(
+  zg: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  localStream: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  auxiliaryScreenStream?: any
+) {
+  if (!zg) {
+    return
+  }
+  if (auxiliaryScreenStream) {
+    try {
+      zg.destroyStream(auxiliaryScreenStream)
+    } catch {
+      // 静默处理
+    }
+  }
+  if (localStream) {
+    try {
+      zg.destroyStream(localStream)
+    } catch {
+      // 静默处理
+    }
+  }
 }
 
 /** 检测是否存在可用摄像头 */
@@ -118,7 +200,7 @@ export async function hasCameraDevice(zg: any): Promise<boolean> {
   }
   try {
     const deviceInfo = await zg.enumDevices()
-    return !!(deviceInfo?.cameras?.length)
+    return !!deviceInfo?.cameras?.length
   } catch {
     return true
   }

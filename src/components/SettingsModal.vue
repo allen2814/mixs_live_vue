@@ -80,8 +80,15 @@
                   <a-select-option :value="1500">1500</a-select-option>
                   <a-select-option :value="2000">2000</a-select-option>
                   <a-select-option :value="3000">3000</a-select-option>
+                  <a-select-option :value="4000">4000</a-select-option>
+                  <a-select-option :value="5000">5000</a-select-option>
+                  <a-select-option :value="6000">6000</a-select-option>
                 </a-select>
               </div>
+              <p class="settings-hint">
+                屏幕共享建议：1080p 使用 30fps + 3000~4000kbps；60fps 需 5000kbps
+                以上，否则易卡顿。开播时将自动优化参数。
+              </p>
               <div class="settings-form-item">
                 <div class="settings-switch-item">
                   <label class="settings-label">镜像模式</label>
@@ -188,6 +195,8 @@ watch(
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentVideoSettings = currentVideoSettings
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentScreenVideoSettings = { ...currentVideoSettings }
 
         // 立即更新LiveStream的显示
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -246,11 +255,14 @@ const handleVideoSettingChange = (setting: string, value: any) => {
     if (!localStream) {
       console.warn('未找到本地流，视频设置将在下次创建流时生效')
       // 即使没有流，也保存设置到 window，供下次创建流时使用
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(window as any).currentVideoSettings = {
-        ...videoSettings.value,
-        [setting]: value,
-      }
+        const nextSettings = {
+          ...videoSettings.value,
+          [setting]: value,
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentVideoSettings = nextSettings
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentScreenVideoSettings = { ...nextSettings }
       return
     }
 
@@ -289,6 +301,8 @@ const handleVideoSettingChange = (setting: string, value: any) => {
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentVideoSettings = updatedSettings
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(window as any).currentScreenVideoSettings = { ...updatedSettings }
 
         // 如果是分辨率变化，立即更新LiveStream的显示
         if (setting === 'resolution' && value) {
@@ -445,6 +459,13 @@ const handleAudioSettingChange = (setting: string, checked: boolean) => {
 .settings-label {
   color: #000;
   font-size: 14px;
+}
+
+.settings-hint {
+  margin: 0;
+  color: #8c8c8c;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .settings-select {

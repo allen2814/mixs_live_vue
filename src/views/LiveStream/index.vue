@@ -284,6 +284,7 @@ import {
   createScreenLiveStream,
   destroyScreenLiveStreams,
   hasCameraDevice,
+  normalizeScreenVideoSettings,
 } from './util'
 import './index.css'
 
@@ -355,6 +356,20 @@ const screenAudioModeOptions = [
 const getScreenLiveStreamOptions = () => ({
   captureScreenAudio: screenAudioMode.value === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM,
 })
+
+/** 读取并归一化屏幕共享视频参数（与摄像头设置分离存储） */
+const getScreenVideoSettings = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = (window as any).currentScreenVideoSettings || (window as any).currentVideoSettings
+  const { settings, tips } = normalizeScreenVideoSettings(raw || {}, DEFAULT_SCREEN_SETTINGS)
+  return { settings, tips }
+}
+
+const showScreenVideoTips = (tips: string[]) => {
+  if (tips.length > 0) {
+    message.info(tips.join('；'))
+  }
+}
 
 // Material 类型从 MaterialSidebar 导入，这里不再重复定义
 
@@ -671,11 +686,9 @@ const handleScreenShare = async () => {
               console.error('screenError', screenError)
               // 从设置中读取视频配置
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const currentVideoSettings =
-                (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
-              // 解析分辨率
-              const screenConfig = buildScreenStreamConfig(
-                currentVideoSettings,
+              const { settings: screenSettings } = getScreenVideoSettings()
+              const { config: screenConfig } = buildScreenStreamConfig(
+                screenSettings,
                 DEFAULT_SCREEN_SETTINGS,
                 { captureScreenAudio: false }
               )
@@ -744,10 +757,11 @@ const handleScreenShare = async () => {
         // 如果未在推流，创建屏幕流但不推流（仅预览）
         // 从设置中读取视频配置
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
+        const { settings: screenSettings, tips: previewTips } = getScreenVideoSettings()
+        showScreenVideoTips(previewTips)
         const previewResult = await createScreenLiveStream(
           zg,
-          currentVideoSettings,
+          screenSettings,
           DEFAULT_SCREEN_SETTINGS,
           getScreenLiveStreamOptions()
         )
@@ -1115,7 +1129,8 @@ const toggleStreaming = async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const currentVideoSettings = (window as any).currentVideoSettings || DEFAULT_VIDEO_SETTINGS
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const screenVideoSettings = (window as any).currentVideoSettings || DEFAULT_SCREEN_SETTINGS
+      const { settings: screenVideoSettings, tips: screenVideoTips } = getScreenVideoSettings()
+      showScreenVideoTips(screenVideoTips)
 
       let reuseScreenPreview = false
 
@@ -1130,8 +1145,7 @@ const toggleStreaming = async () => {
         localStream = liveResult.localStream
         screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
         streamCaptureMode.value = 'screen'
-        currentResolution.value =
-          screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+        currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
         reuseScreenPreview = false
       } else {
         const cameraAvailable = await hasCameraDevice(zg)
@@ -1148,8 +1162,7 @@ const toggleStreaming = async () => {
           screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
           streamCaptureMode.value = 'screen'
           isScreenSharing.value = true
-          currentResolution.value =
-            screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+          currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
         } else {
           const [width, height] = parseResolution(currentVideoSettings.resolution)
           const frameRate =
@@ -1198,8 +1211,7 @@ const toggleStreaming = async () => {
             screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
             streamCaptureMode.value = 'screen'
             isScreenSharing.value = true
-            currentResolution.value =
-              screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+            currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
           }
         }
       }
@@ -1515,6 +1527,14 @@ onMounted(async () => {
   const currentVideoSettings = (window as any).currentVideoSettings
   if (currentVideoSettings?.resolution) {
     currentResolution.value = currentVideoSettings.resolution
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (!(window as any).currentScreenVideoSettings) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(window as any).currentScreenVideoSettings = {
+      ...(currentVideoSettings || DEFAULT_SCREEN_SETTINGS),
+    }
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

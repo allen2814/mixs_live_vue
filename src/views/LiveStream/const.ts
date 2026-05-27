@@ -6,12 +6,15 @@ export const DEFAULT_VIDEO_SETTINGS = {
   mirror: true,
 }
 
-// 默认屏幕共享设置
+// 默认屏幕共享设置（偏流畅：30fps + 适中码率）
 export const DEFAULT_SCREEN_SETTINGS = {
   resolution: '1920x1080',
-  frameRate: '20',
-  bitrate: 1000,
+  frameRate: '30',
+  bitrate: 3000,
 }
+
+/** 屏幕共享采集帧率上限（再高需显著提高码率，易卡顿） */
+export const SCREEN_CAPTURE_MAX_FRAME_RATE = 30
 
 /** 屏幕直播音频模式 */
 export const SCREEN_AUDIO_MODE = {

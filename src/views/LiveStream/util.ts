@@ -64,10 +64,60 @@ export function parseResolution(resolution: string): [number, number] {
   return [parts[0] || 1920, parts[1] || 1080]
 }
 
-type VideoSettingsLike = {
+export type VideoSettingsLike = {
   resolution?: string
   frameRate?: string | number
   bitrate?: number | string
+}
+
+/** 根据分辨率与帧率计算屏幕共享推荐最低码率（kbps） */
+export function calcRecommendedScreenBitrate(
+  width: number,
+  height: number,
+  frameRate: number
+): number {
+  const refPixels = 1920 * 1080
+  const refBitrate = 2500 // 1080p @ 30fps 参考值
+  const pixels = width * height
+  const scale = Math.sqrt(pixels / refPixels) * (frameRate / 30)
+  return Math.max(1200, Math.ceil(refBitrate * scale))
+}
+
+/**
+ * 屏幕共享参数归一化：保证码率与分辨率/帧率匹配，避免高帧低码导致卡顿
+ */
+export function normalizeScreenVideoSettings(
+  settings: VideoSettingsLike,
+  defaults: VideoSettingsLike
+): { settings: Required<Pick<VideoSettingsLike, 'resolution' | 'frameRate' | 'bitrate'>>; tips: string[] } {
+  const resolution = settings.resolution || defaults.resolution || '1920x1080'
+  const [width, height] = parseResolution(resolution)
+  let frameRate = Number(settings.frameRate) || Number(defaults.frameRate) || 30
+  let bitrate = Number(settings.bitrate) || Number(defaults.bitrate) || 3000
+  const tips: string[] = []
+
+  // 60fps 屏幕共享对码率要求极高，3000kbps@1080p60 必然卡顿
+  if (frameRate > 30 && bitrate < calcRecommendedScreenBitrate(width, height, frameRate)) {
+    tips.push(
+      `屏幕共享 ${frameRate}fps 建议码率 ≥ ${calcRecommendedScreenBitrate(width, height, frameRate)}kbps，已调整为 30fps 以提升流畅度`
+    )
+    frameRate = 30
+  }
+
+  const targetBitrate = calcRecommendedScreenBitrate(width, height, frameRate)
+  if (bitrate < targetBitrate) {
+    tips.push(`屏幕共享码率已从 ${bitrate} 提升至 ${targetBitrate}kbps，以匹配 ${resolution} @ ${frameRate}fps`)
+    bitrate = targetBitrate
+  }
+
+  return {
+    settings: {
+      resolution,
+      frameRate: String(frameRate),
+      bitrate,
+    },
+    tips,
+  }
 }
 
 export type ScreenStreamOptions = {
@@ -83,29 +133,27 @@ export function buildScreenStreamConfig(
   defaults: VideoSettingsLike,
   options: ScreenStreamOptions = {}
 ) {
-  const [width, height] = parseResolution(
-    videoSettings.resolution || defaults.resolution || '1920x1080'
-  )
-  const frameRate = Number(videoSettings.frameRate) || Number(defaults.frameRate) || 20
-  const bitrate = videoSettings.bitrate || defaults.bitrate || 1000
-
+  const normalized = normalizeScreenVideoSettings(videoSettings, defaults)
+  const { resolution, frameRate: frameRateStr, bitrate } = normalized.settings
+  const [width, height] = parseResolution(resolution)
+  const frameRate = Number(frameRateStr)
   const captureScreenAudio = options.captureScreenAudio ?? options.captureAudio ?? false
 
-  return {
-    videoBitrate: {
-      bitrate: bitrate,
-      startBitrate: 'target',
-    },
+  const config = {
+    videoBitrate: bitrate,
     screen: {
       audio: captureScreenAudio,
       video: {
-        frameRate: frameRate,
-        width: width,
-        height: height,
         quality: 4,
+        frameRate,
+        width,
+        height,
+        bitrate,
       },
     },
   }
+
+  return { config, tips: normalized.tips }
 }
 
 const MIC_AUDIO_CONFIG = {
@@ -154,7 +202,7 @@ export async function createScreenLiveStream(
   let auxiliaryScreenStream: any = undefined
 
   const attachScreenCapture = async () => {
-    const screenConfig = buildScreenStreamConfig(videoSettings, defaults, {
+    const { config: screenConfig } = buildScreenStreamConfig(videoSettings, defaults, {
       captureScreenAudio,
     })
     auxiliaryScreenStream = await zg.createZegoStream(screenConfig)

@@ -53,11 +53,20 @@ type VideoSettingsLike = {
   bitrate?: number | string
 }
 
-/** 构建屏幕共享流配置（说话 + 共享屏幕） */
+export type ScreenStreamOptions = {
+  /** 采集屏幕系统/标签页声音（浏览器共享时可勾选） */
+  captureScreenAudio?: boolean
+  /** 采集麦克风（说话），屏幕共享直播默认开启 */
+  captureMicrophone?: boolean
+  /** @deprecated 请使用 captureScreenAudio */
+  captureAudio?: boolean
+}
+
+/** 构建屏幕共享流配置（屏幕画面 + 麦克风） */
 export function buildScreenStreamConfig(
   videoSettings: VideoSettingsLike,
   defaults: VideoSettingsLike,
-  options: { captureAudio?: boolean } = {}
+  options: ScreenStreamOptions = {}
 ) {
   const [width, height] = parseResolution(
     videoSettings.resolution || defaults.resolution || '1920x1080'
@@ -65,13 +74,18 @@ export function buildScreenStreamConfig(
   const frameRate = Number(videoSettings.frameRate) || Number(defaults.frameRate) || 20
   const bitrate = videoSettings.bitrate || defaults.bitrate || 1000
 
-  return {
+  const captureScreenAudio =
+    options.captureScreenAudio ?? options.captureAudio ?? false
+  const captureMicrophone = options.captureMicrophone ?? true
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const config: Record<string, any> = {
     videoBitrate: {
       bitrate: bitrate,
       startBitrate: 'target',
     },
     screen: {
-      audio: options.captureAudio !== false,
+      audio: captureScreenAudio,
       video: {
         frameRate: frameRate,
         width: width,
@@ -80,6 +94,20 @@ export function buildScreenStreamConfig(
       },
     },
   }
+
+  // 麦克风单独从 camera.audio 采集；screen.audio 是系统声音，不能替代麦克风
+  if (captureMicrophone) {
+    config.camera = {
+      video: false,
+      audio: {
+        AEC: true,
+        ANS: true,
+        AGC: true,
+      },
+    }
+  }
+
+  return config
 }
 
 /** 检测是否存在可用摄像头 */

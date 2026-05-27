@@ -633,7 +633,7 @@ const handleScreenShare = async () => {
               const screenConfig = buildScreenStreamConfig(
                 currentVideoSettings,
                 DEFAULT_SCREEN_SETTINGS,
-                { captureAudio: false }
+                { captureScreenAudio: false, captureMicrophone: false }
               )
               const tempScreenStream = await zg.createZegoStream(screenConfig)
               // 使用屏幕流调用 startCaptureScreen
@@ -1090,13 +1090,20 @@ const toggleStreaming = async () => {
       let reuseScreenPreview = false
 
       if (isScreenSharing.value && screenStream.value) {
-        // 已开启屏幕共享预览，直接复用屏幕流开播
-        localStream = screenStream.value
+        // 预览流可能未包含麦克风，开播前重建以确保采集麦克风
+        try {
+          zg.destroyStream(screenStream.value)
+        } catch {
+          // 静默处理错误
+        }
         screenStream.value = null
+        localStream = await zg.createZegoStream(
+          buildScreenStreamConfig(screenVideoSettings, DEFAULT_SCREEN_SETTINGS)
+        )
         streamCaptureMode.value = 'screen'
         currentResolution.value =
           screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
-        reuseScreenPreview = true
+        reuseScreenPreview = false
       } else {
         const cameraAvailable = await hasCameraDevice(zg)
 

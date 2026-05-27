@@ -22,7 +22,7 @@
           >
             <div class="material-btn-content">
               <component :is="item.icon" class="material-icon" />
-              <span class="material-label">{{ item.label }}</span>
+              <span class="material-label">{{ getMaterialButtonLabel(item) }}</span>
             </div>
           </a-button>
         </a-col>
@@ -125,6 +125,7 @@ export interface Material {
 
 interface Props {
   isStreaming?: boolean
+  isScreenSharing?: boolean
 }
 
 interface Emits {
@@ -137,6 +138,7 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   isStreaming: false,
+  isScreenSharing: false,
 })
 const emit = defineEmits<Emits>()
 
@@ -150,9 +152,28 @@ const checkLogin = (): boolean => {
   return true
 }
 
-const materialButtons = [
+type MaterialButton = {
+  key: string
+  label: string
+  icon: typeof DesktopOutlined
+  switchLabel?: string
+}
+
+const getMaterialButtonLabel = (item: MaterialButton) => {
+  if (item.key === 'screen' && props.isScreenSharing && item.switchLabel) {
+    return item.switchLabel
+  }
+  return item.label
+}
+
+const materialButtons: MaterialButton[] = [
   // { key: 'camera', label: '摄像设备', icon: CameraOutlined },
-  { key: 'screen', label: '屏幕共享', icon: DesktopOutlined },
+  {
+    key: 'screen',
+    label: '屏幕共享',
+    icon: DesktopOutlined,
+    switchLabel: '切换画面',
+  },
   { key: 'media', label: '媒体文件', icon: PlayCircleOutlined },
   { key: 'image', label: '图片素材', icon: PictureOutlined },
   { key: 'text', label: '文字素材', icon: FontSizeOutlined },

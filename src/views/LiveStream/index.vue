@@ -100,6 +100,7 @@
       <!-- 左侧边栏 -->
       <MaterialSidebar
         :is-streaming="isStreaming"
+        :is-screen-sharing="isScreenSharing"
         @material-added="handleMaterialAdded"
         @material-deleted="handleMaterialDeleted"
         @screen-share-start="handleScreenShare"
@@ -156,6 +157,17 @@
                 <CameraOutlined />
                 <span>{{ recordStatus === RECORD_STATUS.ON ? '正在录制中' : '直播录制' }}</span>
                 <span v-if="recordStatus === RECORD_STATUS.ON" class="record-dot"></span>
+              </div>
+            </a-button>
+            <a-button
+              v-if="isScreenSharing"
+              type="default"
+              class="control-btn"
+              @click="handleSwitchScreenShare"
+            >
+              <div class="flex items-center gap-2">
+                <SwapOutlined />
+                <span>切换共享画面</span>
               </div>
             </a-button>
             <a-button
@@ -248,6 +260,7 @@ import {
   DownOutlined,
   LogoutOutlined,
   CameraOutlined,
+  SwapOutlined,
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
@@ -282,6 +295,7 @@ import {
   parseResolution,
   buildScreenStreamConfig,
   createScreenLiveStream,
+  switchScreenCaptureOnStream,
   destroyScreenLiveStreams,
   hasCameraDevice,
   normalizeScreenVideoSettings,
@@ -379,7 +393,92 @@ const handleScreenAudioModeChange = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ;(window as any).screenAudioMode = screenAudioMode.value
   if (isScreenSharing.value && !isStreaming.value) {
-    message.info('音频模式已更改，请重新点击「屏幕共享」后生效')
+    message.info('音频模式已更改，请重新点击「屏幕共享」或「切换共享画面」后生效')
+  }
+}
+
+/** 当前用于屏幕采集的流对象 */
+const getActiveScreenCaptureStream = () => {
+  if (isStreaming.value && localStream) {
+    return localStream
+  }
+  if (screenStream.value) {
+    return screenStream.value
+  }
+  return null
+}
+
+/** 获取当前辅助屏幕流（用于切换前销毁） */
+const getActiveAuxiliaryScreenStream = () => {
+  if (screenStreamAux.value) {
+    return screenStreamAux.value
+  }
+  if (
+    streamCaptureMode.value === 'camera' &&
+    screenStream.value &&
+    screenStream.value !== localStream
+  ) {
+    return screenStream.value
+  }
+  return null
+}
+
+/** 直播/预览中途切换共享的屏幕或浏览器标签页 */
+const handleSwitchScreenShare = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zg = (window as any).zg
+  const stream = getActiveScreenCaptureStream()
+
+  if (!zg) {
+    message.error('ZEGO 引擎未初始化')
+    return
+  }
+  if (!stream) {
+    message.warning('请先点击左侧「屏幕共享」选择要分享的画面')
+    return
+  }
+
+  const { settings: screenSettings } = getScreenVideoSettings()
+  const screenOptions = getScreenLiveStreamOptions()
+  const previousAux = getActiveAuxiliaryScreenStream()
+
+  try {
+    const { auxiliaryScreenStream } = await switchScreenCaptureOnStream(
+      zg,
+      stream,
+      screenSettings,
+      DEFAULT_SCREEN_SETTINGS,
+      screenOptions,
+      previousAux
+    )
+
+    screenStreamAux.value = auxiliaryScreenStream ?? null
+    if (streamCaptureMode.value === 'camera' && auxiliaryScreenStream) {
+      screenStream.value = auxiliaryScreenStream
+    }
+
+    if (isStreaming.value && currentStreamID) {
+      if (zg.updatePublishingStream) {
+        await zg.updatePublishingStream(currentStreamID, stream)
+      }
+      zg.mutePublishVideo?.(currentStreamID, false)
+    }
+
+    const previewStream = isStreaming.value ? localStream : screenStream.value
+    if (previewStream) {
+      renderLocalStreamPreview(previewStream, false)
+    }
+
+    isScreenSharing.value = true
+
+    if (screenOptions.captureScreenAudio) {
+      message.success('已切换，请在弹窗中选择屏幕/标签页并勾选共享音频')
+    } else {
+      message.success('已切换，请在弹窗中选择要共享的屏幕或标签页')
+    }
+  } catch (error) {
+    console.error('切换共享画面失败:', error)
+    message.error(`切换共享画面失败：${getZegoErrorMessage(error)}`)
   }
 }
 
@@ -604,8 +703,9 @@ const handleScreenShare = async () => {
     }
 
     if (isScreenSharing.value) {
-      if (isStreaming.value && streamCaptureMode.value === 'screen') {
-        message.warning('当前为屏幕共享直播模式，无法关闭屏幕共享')
+      // 屏幕共享直播中/预览中：再次点击左侧「屏幕共享」= 切换画面（不关播）
+      if (streamCaptureMode.value === 'screen' || isStreaming.value || screenStream.value) {
+        await handleSwitchScreenShare()
         return
       }
 
@@ -759,16 +859,25 @@ const handleScreenShare = async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { settings: screenSettings, tips: previewTips } = getScreenVideoSettings()
         showScreenVideoTips(previewTips)
-        const previewResult = await createScreenLiveStream(
-          zg,
-          screenSettings,
-          DEFAULT_SCREEN_SETTINGS,
-          getScreenLiveStreamOptions()
-        )
-        screenStream.value = previewResult.localStream
-        screenStreamAux.value = previewResult.auxiliaryScreenStream ?? null
-        renderLocalStreamPreview(screenStream.value, false)
-        isScreenSharing.value = true
+        const screenOptions = getScreenLiveStreamOptions()
+        try {
+          const previewResult = await createScreenLiveStream(
+            zg,
+            screenSettings,
+            DEFAULT_SCREEN_SETTINGS,
+            screenOptions
+          )
+          screenStream.value = previewResult.localStream
+          screenStreamAux.value = previewResult.auxiliaryScreenStream ?? null
+          renderLocalStreamPreview(screenStream.value, false)
+          isScreenSharing.value = true
+          if (screenOptions.captureScreenAudio) {
+            message.info('请在共享屏幕弹窗中勾选「共享系统音频」或「共享标签页音频」')
+          }
+        } catch (screenErr) {
+          console.error('屏幕共享失败:', screenErr)
+          message.error(`屏幕共享失败：${getZegoErrorMessage(screenErr)}`)
+        }
       }
     }
   } catch (error) {
@@ -1131,6 +1240,7 @@ const toggleStreaming = async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { settings: screenVideoSettings, tips: screenVideoTips } = getScreenVideoSettings()
       showScreenVideoTips(screenVideoTips)
+      const screenLiveOptions = getScreenLiveStreamOptions()
 
       let reuseScreenPreview = false
 
@@ -1140,7 +1250,7 @@ const toggleStreaming = async () => {
           zg,
           screenVideoSettings,
           DEFAULT_SCREEN_SETTINGS,
-          getScreenLiveStreamOptions()
+          screenLiveOptions
         )
         localStream = liveResult.localStream
         screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1156,7 +1266,7 @@ const toggleStreaming = async () => {
             zg,
             screenVideoSettings,
             DEFAULT_SCREEN_SETTINGS,
-            getScreenLiveStreamOptions()
+            screenLiveOptions
           )
           localStream = liveResult.localStream
           screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1205,7 +1315,7 @@ const toggleStreaming = async () => {
               zg,
               screenVideoSettings,
               DEFAULT_SCREEN_SETTINGS,
-              getScreenLiveStreamOptions()
+              screenLiveOptions
             )
             localStream = liveResult.localStream
             screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
@@ -1216,11 +1326,9 @@ const toggleStreaming = async () => {
         }
       }
 
-      if (
-        streamCaptureMode.value === 'screen' &&
-        screenAudioMode.value === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM
-      ) {
-        message.info('请在共享屏幕弹窗中勾选「共享系统音频」或「共享标签页音频」')
+      if (!localStream) {
+        message.error('未能创建直播流，请重试屏幕共享')
+        return
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1228,6 +1336,13 @@ const toggleStreaming = async () => {
 
       if (!reuseScreenPreview && streamCaptureMode.value === 'screen') {
         renderLocalStreamPreview(localStream, false)
+      }
+
+      if (
+        streamCaptureMode.value === 'screen' &&
+        screenLiveOptions.captureScreenAudio
+      ) {
+        message.info('请在共享屏幕弹窗中勾选「共享系统音频」或「共享标签页音频」')
       }
 
       // 虚拟背景仅适用于摄像头模式

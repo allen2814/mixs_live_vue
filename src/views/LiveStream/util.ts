@@ -175,9 +175,83 @@ export type CreateScreenLiveStreamOptions = {
 }
 
 /**
+ * 在已有流上附加/重新选择屏幕采集（会弹出系统选屏窗口）
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachScreenToLocalStream(
+  zg: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  localStream: any,
+  videoSettings: VideoSettingsLike,
+  defaults: VideoSettingsLike,
+  options: CreateScreenLiveStreamOptions = {}
+): Promise<{ auxiliaryScreenStream?: any }> {
+  const captureScreenAudio = options.captureScreenAudio ?? false
+  let auxiliaryScreenStream: any = undefined
+
+  const attachScreenCapture = async (withScreenAudio: boolean) => {
+    const { config: screenConfig } = buildScreenStreamConfig(videoSettings, defaults, {
+      captureScreenAudio: withScreenAudio,
+    })
+    auxiliaryScreenStream = await zg.createZegoStream(screenConfig)
+    await localStream.startCaptureScreen(auxiliaryScreenStream)
+  }
+
+  if (!localStream?.startCaptureScreen) {
+    return { auxiliaryScreenStream }
+  }
+
+  if (captureScreenAudio && typeof localStream.startCaptureScreenWithAudio === 'function') {
+    try {
+      await localStream.startCaptureScreenWithAudio()
+      return { auxiliaryScreenStream }
+    } catch (withAudioErr) {
+      console.warn('startCaptureScreenWithAudio 失败，尝试普通选屏:', withAudioErr)
+    }
+  }
+
+  try {
+    await localStream.startCaptureScreen()
+  } catch {
+    await attachScreenCapture(false)
+  }
+
+  return { auxiliaryScreenStream }
+}
+
+/**
+ * 直播中途切换共享的屏幕/标签页
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function switchScreenCaptureOnStream(
+  zg: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  localStream: any,
+  videoSettings: VideoSettingsLike,
+  defaults: VideoSettingsLike,
+  options: CreateScreenLiveStreamOptions = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  previousAuxiliaryStream?: any
+): Promise<{ auxiliaryScreenStream?: any }> {
+  if (localStream?.stopCaptureScreen) {
+    try {
+      await localStream.stopCaptureScreen()
+    } catch {
+      // 静默处理
+    }
+  }
+  if (previousAuxiliaryStream) {
+    try {
+      zg.destroyStream(previousAuxiliaryStream)
+    } catch {
+      // 静默处理
+    }
+  }
+  return attachScreenToLocalStream(zg, localStream, videoSettings, defaults, options)
+}
+
+/**
  * 创建屏幕共享直播流（麦克风 + 屏幕，可选系统声）
- * ZEGO 规定 createZegoStream 只能选 camera / screen / custom 之一，
- * 因此先创建纯麦克风流，再 startCaptureScreen 附加屏幕画面。
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function createScreenLiveStream(
@@ -190,8 +264,6 @@ export async function createScreenLiveStream(
     throw new Error('ZEGO SDK 未初始化')
   }
 
-  const captureScreenAudio = options.captureScreenAudio ?? false
-
   const localStream = await zg.createZegoStream({
     camera: {
       video: false,
@@ -199,32 +271,17 @@ export async function createScreenLiveStream(
     },
   })
 
-  let auxiliaryScreenStream: any = undefined
-
-  const attachScreenCapture = async () => {
-    const { config: screenConfig } = buildScreenStreamConfig(videoSettings, defaults, {
-      captureScreenAudio,
-    })
-    auxiliaryScreenStream = await zg.createZegoStream(screenConfig)
-    await localStream.startCaptureScreen(auxiliaryScreenStream)
-  }
-
   try {
-    if (localStream.startCaptureScreen) {
-      if (captureScreenAudio) {
-        // 系统声模式：使用带 audio 的屏幕流，浏览器共享弹窗需勾选系统音频
-        await attachScreenCapture()
-      } else {
-        try {
-          await localStream.startCaptureScreen()
-        } catch {
-          await attachScreenCapture()
-        }
-      }
-    }
+    const { auxiliaryScreenStream } = await attachScreenToLocalStream(
+      zg,
+      localStream,
+      videoSettings,
+      defaults,
+      options
+    )
     return { localStream, auxiliaryScreenStream }
   } catch (error) {
-    destroyScreenLiveStreams(zg, localStream, auxiliaryScreenStream)
+    destroyScreenLiveStreams(zg, localStream, undefined)
     throw error
   }
 }

@@ -39,56 +39,46 @@
             <h3 class="settings-panel-title">视频设置</h3>
             <div class="settings-form">
               <div class="settings-form-item">
-                <label class="settings-label">采集分辨率</label>
+                <label class="settings-label">摄像头视频预设</label>
                 <a-select
-                  v-model:value="videoSettings.resolution"
+                  v-model:value="videoSettings.videoQuality"
                   class="settings-select"
                   style="width: 100%"
-                  @change="handleVideoSettingChange('resolution', $event)"
+                  @change="handleVideoSettingChange('videoQuality', $event)"
                 >
-                  <a-select-option value="480x640">480x640</a-select-option>
-                  <a-select-option value="720x1280">720x1280</a-select-option>
-                  <a-select-option value="1080x1920">1080x1920</a-select-option>
-                  <a-select-option value="1280x720">1280x720</a-select-option>
-                  <a-select-option value="1920x1080">1920x1080</a-select-option>
+                  <a-select-option
+                    v-for="item in cameraQualityOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </a-select-option>
                 </a-select>
               </div>
               <div class="settings-form-item">
-                <label class="settings-label">视频帧率</label>
+                <label class="settings-label">屏幕共享预设</label>
                 <a-select
-                  v-model:value="videoSettings.frameRate"
+                  v-model:value="videoSettings.screenVideoQuality"
                   class="settings-select"
                   style="width: 100%"
-                  @change="handleVideoSettingChange('frameRate', $event)"
+                  @change="handleVideoSettingChange('screenVideoQuality', $event)"
                 >
-                  <a-select-option value="15">15 fps</a-select-option>
-                  <a-select-option value="20">20 fps</a-select-option>
-                  <a-select-option value="24">24 fps</a-select-option>
-                  <a-select-option value="30">30 fps</a-select-option>
-                  <a-select-option value="60">60 fps</a-select-option>
-                </a-select>
-              </div>
-              <div class="settings-form-item">
-                <label class="settings-label">视频码率 (kbps)</label>
-                <a-select
-                  v-model:value="videoSettings.bitrate"
-                  class="settings-select"
-                  style="width: 100%"
-                  @change="handleVideoSettingChange('bitrate', $event)"
-                >
-                  <a-select-option :value="1000">1000</a-select-option>
-                  <a-select-option :value="1500">1500</a-select-option>
-                  <a-select-option :value="2000">2000</a-select-option>
-                  <a-select-option :value="3000">3000</a-select-option>
-                  <a-select-option :value="4000">4000</a-select-option>
-                  <a-select-option :value="5000">5000</a-select-option>
-                  <a-select-option :value="6000">6000</a-select-option>
+                  <a-select-option
+                    v-for="item in screenQualityOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </a-select-option>
                 </a-select>
               </div>
               <p class="settings-hint">
-                屏幕共享建议：1080p 使用 30fps + 3000~4000kbps；60fps 需 5000kbps
-                以上，否则易卡顿。开播时将自动优化参数。
+                使用 ZEGO Web SDK 官方 videoQuality 预设（1/2/3），分辨率、帧率、码率由 SDK
+                自动匹配。修改后需重新开始直播生效。
               </p>
+              <!-- 自定义分辨率/帧率/码率（已改用 SDK 预设，暂注释）
+              <div class="settings-form-item">...</div>
+              -->
               <div class="settings-form-item">
                 <div class="settings-switch-item">
                   <label class="settings-label">镜像模式</label>
@@ -143,6 +133,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { PlayCircleOutlined, CustomerServiceOutlined } from '@ant-design/icons-vue'
+import {
+  CAMERA_VIDEO_QUALITY_OPTIONS,
+  SCREEN_VIDEO_QUALITY_OPTIONS,
+  DEFAULT_VIDEO_SETTINGS,
+  getCameraQualityLabel,
+  type ZegoVideoQuality,
+} from '@/views/LiveStream/const'
+import { normalizeVideoQuality } from '@/views/LiveStream/util'
 
 interface Props {
   open: boolean
@@ -159,11 +157,20 @@ const visible = ref(props.open)
 const activeTab = ref<'video' | 'audio'>('video')
 const selectedKeys = ref<string[]>(['video'])
 
-const videoSettings = ref({
-  resolution: '480x640', // 采集分辨率
-  frameRate: '15', // 视频帧率
-  bitrate: 1000, // 视频码率 (kbps)
-  mirror: false, // 镜像模式
+const cameraQualityOptions = CAMERA_VIDEO_QUALITY_OPTIONS
+const screenQualityOptions = SCREEN_VIDEO_QUALITY_OPTIONS
+
+const videoSettings = ref<{
+  videoQuality: ZegoVideoQuality
+  screenVideoQuality: ZegoVideoQuality
+  mirror: boolean
+}>({
+  videoQuality: DEFAULT_VIDEO_SETTINGS.videoQuality,
+  screenVideoQuality: DEFAULT_VIDEO_SETTINGS.screenVideoQuality,
+  mirror: false,
+  // resolution: '480x640',
+  // frameRate: '15',
+  // bitrate: 1000,
 })
 
 const audioSettings = ref({
@@ -187,31 +194,26 @@ watch(
 
       // 如果不存在设置，初始化默认设置
       if (!currentVideoSettings) {
-        currentVideoSettings = {
-          resolution: '480x640',
-          frameRate: '15',
-          bitrate: 1000,
-          mirror: false,
-        }
+        currentVideoSettings = { ...DEFAULT_VIDEO_SETTINGS }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentVideoSettings = currentVideoSettings
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentScreenVideoSettings = { ...currentVideoSettings }
 
-        // 立即更新LiveStream的显示
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updateResolutionDisplay = (window as any).updateResolutionDisplay
         if (updateResolutionDisplay && typeof updateResolutionDisplay === 'function') {
-          updateResolutionDisplay(currentVideoSettings.resolution)
+          updateResolutionDisplay(getCameraQualityLabel(currentVideoSettings.videoQuality))
         }
       }
 
-      // 同步当前视频设置
       videoSettings.value = {
-        resolution: currentVideoSettings.resolution || '480x640',
-        frameRate: String(currentVideoSettings.frameRate || 15),
-        bitrate: currentVideoSettings.bitrate || 1000,
-        mirror: currentVideoSettings.mirror !== false, // 默认 true
+        videoQuality: normalizeVideoQuality(currentVideoSettings.videoQuality),
+        screenVideoQuality: normalizeVideoQuality(
+          currentVideoSettings.screenVideoQuality,
+          DEFAULT_VIDEO_SETTINGS.screenVideoQuality
+        ),
+        mirror: currentVideoSettings.mirror !== false,
       }
       if (localStream) {
         // 如果流对象有方法可以读取当前状态，则同步
@@ -287,13 +289,14 @@ const handleVideoSettingChange = (setting: string, value: any) => {
         }
         break
       }
-      case 'resolution':
-      case 'frameRate':
-      case 'bitrate': {
-        // 分辨率、帧率、码率需要重新创建流才能生效
-        // 这里只保存设置，实际应用需要在 LiveStream 组件中重新创建流
-        // 确保码率是数字类型
-        const processedValue = setting === 'bitrate' ? Number(value) : value
+      case 'videoQuality':
+      case 'screenVideoQuality': {
+        const processedValue = normalizeVideoQuality(
+          Number(value),
+          setting === 'screenVideoQuality'
+            ? DEFAULT_VIDEO_SETTINGS.screenVideoQuality
+            : DEFAULT_VIDEO_SETTINGS.videoQuality
+        )
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updatedSettings = {
           ...videoSettings.value,
@@ -304,18 +307,20 @@ const handleVideoSettingChange = (setting: string, value: any) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).currentScreenVideoSettings = { ...updatedSettings }
 
-        // 如果是分辨率变化，立即更新LiveStream的显示
-        if (setting === 'resolution' && value) {
+        if (setting === 'videoQuality') {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const updateResolutionDisplay = (window as any).updateResolutionDisplay
           if (updateResolutionDisplay && typeof updateResolutionDisplay === 'function') {
-            updateResolutionDisplay(value)
+            updateResolutionDisplay(getCameraQualityLabel(processedValue))
           }
         }
 
-        console.warn('视频配置已更新，需要重新开始直播才能生效')
+        console.warn('视频预设已更新，需要重新开始直播才能生效')
         break
       }
+      // case 'resolution':
+      // case 'frameRate':
+      // case 'bitrate': { ... }
     }
   } catch (error) {
     console.error(`设置视频${setting}失败:`, error)

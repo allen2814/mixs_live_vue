@@ -1,3 +1,10 @@
+import {
+  DEFAULT_SCREEN_SETTINGS,
+  type VideoSettings,
+  type ZegoVideoQuality,
+  ZEGO_VIDEO_QUALITY,
+} from './const'
+
 /**
  * 安全地提取错误信息，避免循环引用问题
  */
@@ -56,69 +63,63 @@ export function isMobileDevice(): boolean {
   )
 }
 
-/**
- * 解析分辨率字符串
- */
-export function parseResolution(resolution: string): [number, number] {
-  const parts = resolution.split('x').map(Number)
-  return [parts[0] || 1920, parts[1] || 1080]
-}
+export type VideoSettingsLike = Partial<VideoSettings>
 
-export type VideoSettingsLike = {
-  resolution?: string
-  frameRate?: string | number
-  bitrate?: number | string
-}
-
-/** 根据分辨率与帧率计算屏幕共享推荐最低码率（kbps） */
-export function calcRecommendedScreenBitrate(
-  width: number,
-  height: number,
-  frameRate: number
-): number {
-  const refPixels = 1920 * 1080
-  const refBitrate = 2500 // 1080p @ 30fps 参考值
-  const pixels = width * height
-  const scale = Math.sqrt(pixels / refPixels) * (frameRate / 30)
-  return Math.max(1200, Math.ceil(refBitrate * scale))
-}
-
-/**
- * 屏幕共享参数归一化：保证码率与分辨率/帧率匹配，避免高帧低码导致卡顿
- */
-export function normalizeScreenVideoSettings(
-  settings: VideoSettingsLike,
-  defaults: VideoSettingsLike
-): { settings: Required<Pick<VideoSettingsLike, 'resolution' | 'frameRate' | 'bitrate'>>; tips: string[] } {
-  const resolution = settings.resolution || defaults.resolution || '1920x1080'
-  const [width, height] = parseResolution(resolution)
-  let frameRate = Number(settings.frameRate) || Number(defaults.frameRate) || 30
-  let bitrate = Number(settings.bitrate) || Number(defaults.bitrate) || 3000
-  const tips: string[] = []
-
-  // 60fps 屏幕共享对码率要求极高，3000kbps@1080p60 必然卡顿
-  if (frameRate > 30 && bitrate < calcRecommendedScreenBitrate(width, height, frameRate)) {
-    tips.push(
-      `屏幕共享 ${frameRate}fps 建议码率 ≥ ${calcRecommendedScreenBitrate(width, height, frameRate)}kbps，已调整为 30fps 以提升流畅度`
-    )
-    frameRate = 30
+/** 归一化视频质量预设，保证落在 SDK 支持的 1 | 2 | 3 */
+export function normalizeVideoQuality(
+  quality: unknown,
+  fallback: ZegoVideoQuality = ZEGO_VIDEO_QUALITY.PRESET_STANDARD
+): ZegoVideoQuality {
+  const value = Number(quality)
+  if (value === 1 || value === 2 || value === 3) {
+    return value
   }
-
-  const targetBitrate = calcRecommendedScreenBitrate(width, height, frameRate)
-  if (bitrate < targetBitrate) {
-    tips.push(`屏幕共享码率已从 ${bitrate} 提升至 ${targetBitrate}kbps，以匹配 ${resolution} @ ${frameRate}fps`)
-    bitrate = targetBitrate
-  }
-
-  return {
-    settings: {
-      resolution,
-      frameRate: String(frameRate),
-      bitrate,
-    },
-    tips,
-  }
+  return fallback
 }
+
+/** 读取摄像头视频预设 */
+export function getCameraVideoQuality(settings: VideoSettingsLike = {}): ZegoVideoQuality {
+  return normalizeVideoQuality(settings.videoQuality, ZEGO_VIDEO_QUALITY.PRESET_STANDARD)
+}
+
+/** 读取屏幕共享视频预设 */
+export function getScreenVideoQuality(settings: VideoSettingsLike = {}): ZegoVideoQuality {
+  return normalizeVideoQuality(
+    settings.screenVideoQuality ?? settings.videoQuality,
+    DEFAULT_SCREEN_SETTINGS.screenVideoQuality
+  )
+}
+
+// /**
+//  * 解析分辨率字符串
+//  */
+// export function parseResolution(resolution: string): [number, number] {
+//   const parts = resolution.split('x').map(Number)
+//   return [parts[0] || 1920, parts[1] || 1080]
+// }
+
+// /** 根据分辨率与帧率计算屏幕共享推荐最低码率（kbps） */
+// export function calcRecommendedScreenBitrate(
+//   width: number,
+//   height: number,
+//   frameRate: number
+// ): number {
+//   const refPixels = 1920 * 1080
+//   const refBitrate = 2500
+//   const pixels = width * height
+//   const scale = Math.sqrt(pixels / refPixels) * (frameRate / 30)
+//   return Math.max(1200, Math.ceil(refBitrate * scale))
+// }
+
+// /**
+//  * 屏幕共享参数归一化：保证码率与分辨率/帧率匹配，避免高帧低码导致卡顿
+//  */
+// export function normalizeScreenVideoSettings(
+//   settings: VideoSettingsLike,
+//   defaults: VideoSettingsLike
+// ): { settings: Required<Pick<VideoSettingsLike, 'resolution' | 'frameRate' | 'bitrate'>>; tips: string[] } {
+//   ...
+// }
 
 export type ScreenStreamOptions = {
   /** 采集屏幕系统/标签页声音（浏览器共享时可勾选） */
@@ -127,33 +128,30 @@ export type ScreenStreamOptions = {
   captureAudio?: boolean
 }
 
-/** 构建屏幕共享流配置（屏幕画面 + 麦克风） */
+/** 构建屏幕共享流配置（使用 SDK 预设 quality） */
 export function buildScreenStreamConfig(
   videoSettings: VideoSettingsLike,
-  defaults: VideoSettingsLike,
+  _defaults: VideoSettingsLike = DEFAULT_SCREEN_SETTINGS,
   options: ScreenStreamOptions = {}
 ) {
-  const normalized = normalizeScreenVideoSettings(videoSettings, defaults)
-  const { resolution, frameRate: frameRateStr, bitrate } = normalized.settings
-  const [width, height] = parseResolution(resolution)
-  const frameRate = Number(frameRateStr)
+  const quality = getScreenVideoQuality(videoSettings)
   const captureScreenAudio = options.captureScreenAudio ?? options.captureAudio ?? false
 
   const config = {
-    videoBitrate: bitrate,
     screen: {
       audio: captureScreenAudio,
       video: {
-        quality: 4,
-        frameRate,
-        width,
-        height,
-        bitrate,
+        quality,
+        // quality: 4,
+        // frameRate,
+        // width,
+        // height,
+        // bitrate,
       },
     },
   }
 
-  return { config, tips: normalized.tips }
+  return { config, tips: [] as string[] }
 }
 
 const MIC_AUDIO_CONFIG = {
@@ -183,7 +181,7 @@ export async function attachScreenToLocalStream(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   localStream: any,
   videoSettings: VideoSettingsLike,
-  defaults: VideoSettingsLike,
+  defaults: VideoSettingsLike = DEFAULT_SCREEN_SETTINGS,
   options: CreateScreenLiveStreamOptions = {}
 ): Promise<{ auxiliaryScreenStream?: any }> {
   const captureScreenAudio = options.captureScreenAudio ?? false
@@ -228,7 +226,7 @@ export async function switchScreenCaptureOnStream(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   localStream: any,
   videoSettings: VideoSettingsLike,
-  defaults: VideoSettingsLike,
+  defaults: VideoSettingsLike = DEFAULT_SCREEN_SETTINGS,
   options: CreateScreenLiveStreamOptions = {},
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   previousAuxiliaryStream?: any
@@ -257,7 +255,7 @@ export async function switchScreenCaptureOnStream(
 export async function createScreenLiveStream(
   zg: any,
   videoSettings: VideoSettingsLike,
-  defaults: VideoSettingsLike,
+  defaults: VideoSettingsLike = DEFAULT_SCREEN_SETTINGS,
   options: CreateScreenLiveStreamOptions = {}
 ): Promise<ScreenLiveStreamResult> {
   if (!zg?.createZegoStream) {

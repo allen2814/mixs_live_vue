@@ -1,16 +1,89 @@
-// 默认视频设置
-export const DEFAULT_VIDEO_SETTINGS = {
-  resolution: '480x640',
-  frameRate: '15',
-  bitrate: 1000,
+/**
+ * ZEGO Web SDK 视频质量预设（createZegoStream camera.video.quality / screen.video.quality）
+ * 对应 SDK 文档 videoQuality 1 | 2 | 3，4 为自定义（暂不使用）
+ */
+export const ZEGO_VIDEO_QUALITY = {
+  PRESET_LOW: 1,
+  PRESET_STANDARD: 2,
+  PRESET_HIGH: 3,
+} as const
+
+export type ZegoVideoQuality = (typeof ZEGO_VIDEO_QUALITY)[keyof typeof ZEGO_VIDEO_QUALITY]
+
+/** 摄像头预设选项（Web SDK 官方预设值） */
+export const CAMERA_VIDEO_QUALITY_OPTIONS = [
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_LOW,
+    label: '240P（320×240, 15fps, 300kbps）',
+    shortLabel: '240P',
+  },
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_STANDARD,
+    label: '480P（640×480, 15fps, 800kbps）',
+    shortLabel: '480P',
+  },
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_HIGH,
+    label: '720P（1280×720, 20fps, 1500kbps）',
+    shortLabel: '720P',
+  },
+] as const
+
+/** 屏幕共享预设选项（Web SDK 官方预设值） */
+export const SCREEN_VIDEO_QUALITY_OPTIONS = [
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_LOW,
+    label: '流畅（20fps, 800kbps）',
+    shortLabel: '流畅',
+  },
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_STANDARD,
+    label: '均衡（15fps, 1500kbps）',
+    shortLabel: '均衡',
+  },
+  {
+    value: ZEGO_VIDEO_QUALITY.PRESET_HIGH,
+    label: '清晰（5fps, 2000kbps）',
+    shortLabel: '清晰',
+  },
+] as const
+
+export type VideoSettings = {
+  /** 摄像头视频质量预设 1 | 2 | 3 */
+  videoQuality: ZegoVideoQuality
+  /** 屏幕共享视频质量预设 1 | 2 | 3 */
+  screenVideoQuality: ZegoVideoQuality
+  mirror: boolean
+  // resolution: string
+  // frameRate: string
+  // bitrate: number
+}
+
+// 默认视频设置（使用 SDK 预设）
+export const DEFAULT_VIDEO_SETTINGS: VideoSettings = {
+  videoQuality: ZEGO_VIDEO_QUALITY.PRESET_STANDARD,
+  screenVideoQuality: ZEGO_VIDEO_QUALITY.PRESET_STANDARD,
   mirror: true,
 }
 
-// 默认屏幕共享设置（偏流畅：30fps + 适中码率）
-export const DEFAULT_SCREEN_SETTINGS = {
-  resolution: '1920x1080',
-  frameRate: '30',
-  bitrate: 3000,
+// 默认屏幕共享设置（使用 SDK 预设）
+export const DEFAULT_SCREEN_SETTINGS: Pick<VideoSettings, 'screenVideoQuality'> = {
+  screenVideoQuality: ZEGO_VIDEO_QUALITY.PRESET_STANDARD,
+}
+
+/** 获取预设显示文案 */
+export function getCameraQualityLabel(quality: number): string {
+  return (
+    CAMERA_VIDEO_QUALITY_OPTIONS.find(item => item.value === quality)?.shortLabel ??
+    `预设${quality}`
+  )
+}
+
+export function getScreenQualityLabel(quality: number): string {
+  return (
+    SCREEN_VIDEO_QUALITY_OPTIONS.find(item => item.value === quality)?.shortLabel ??
+    `预设${quality}`
+  )
 }
 
 /** 屏幕共享采集帧率上限（再高需显著提高码率，易卡顿） */
@@ -40,7 +113,7 @@ export const ZEGO_RETRY_CONFIG = {
   retryDelay: 500,
 }
 
-// 分辨率检查间隔
+// 视频设置检查间隔
 export const RESOLUTION_CHECK_INTERVAL = 200
 
 // 时间更新间隔

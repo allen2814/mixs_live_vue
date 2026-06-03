@@ -286,19 +286,21 @@ import {
   RESOLUTION_CHECK_INTERVAL,
   TIME_UPDATE_INTERVAL,
   STREAMING_DEBOUNCE_TIME,
+  getCameraQualityLabel,
+  getScreenQualityLabel,
 } from './const'
 import {
   getErrorMessage,
   getZegoErrorMessage,
   formatCurrentTime,
   isMobileDevice,
-  parseResolution,
   buildScreenStreamConfig,
   createScreenLiveStream,
   switchScreenCaptureOnStream,
   destroyScreenLiveStreams,
   hasCameraDevice,
-  normalizeScreenVideoSettings,
+  getCameraVideoQuality,
+  getScreenVideoQuality,
 } from './util'
 import './index.css'
 
@@ -349,8 +351,8 @@ const streamStats = ref({
   bitrate: '0',
 })
 
-// 当前分辨率显示
-const currentResolution = ref(DEFAULT_VIDEO_SETTINGS.resolution)
+// 当前视频预设显示
+const currentResolution = ref(getCameraQualityLabel(DEFAULT_VIDEO_SETTINGS.videoQuality))
 
 // 屏幕共享相关
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -371,12 +373,12 @@ const getScreenLiveStreamOptions = () => ({
   captureScreenAudio: screenAudioMode.value === SCREEN_AUDIO_MODE.HOST_AND_SYSTEM,
 })
 
-/** 读取并归一化屏幕共享视频参数（与摄像头设置分离存储） */
+/** 读取屏幕共享视频预设 */
 const getScreenVideoSettings = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const raw = (window as any).currentScreenVideoSettings || (window as any).currentVideoSettings
-  const { settings, tips } = normalizeScreenVideoSettings(raw || {}, DEFAULT_SCREEN_SETTINGS)
-  return { settings, tips }
+  const screenVideoQuality = getScreenVideoQuality(raw || DEFAULT_SCREEN_SETTINGS)
+  return { settings: { screenVideoQuality }, tips: [] as string[] }
 }
 
 const showScreenVideoTips = (tips: string[]) => {
@@ -1255,7 +1257,7 @@ const toggleStreaming = async () => {
         localStream = liveResult.localStream
         screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
         streamCaptureMode.value = 'screen'
-        currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+        currentResolution.value = getScreenQualityLabel(screenVideoSettings.screenVideoQuality)
         reuseScreenPreview = false
       } else {
         const cameraAvailable = await hasCameraDevice(zg)
@@ -1272,23 +1274,20 @@ const toggleStreaming = async () => {
           screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
           streamCaptureMode.value = 'screen'
           isScreenSharing.value = true
-          currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+          currentResolution.value = getScreenQualityLabel(screenVideoSettings.screenVideoQuality)
         } else {
-          const [width, height] = parseResolution(currentVideoSettings.resolution)
-          const frameRate =
-            Number(currentVideoSettings.frameRate) || Number(DEFAULT_VIDEO_SETTINGS.frameRate)
-          const bitrate = currentVideoSettings.bitrate || DEFAULT_VIDEO_SETTINGS.bitrate
+          const videoQuality = getCameraVideoQuality(currentVideoSettings)
           const mirror = currentVideoSettings.mirror !== false
 
           try {
             localStream = await zg.createZegoStream({
-              videoBitrate: bitrate,
               camera: {
                 video: {
-                  width: width,
-                  height: height,
-                  frameRate: frameRate,
-                  quality: 4,
+                  quality: videoQuality,
+                  // quality: 4,
+                  // width,
+                  // height,
+                  // frameRate,
                 },
                 audio: {
                   AEC: true,
@@ -1298,15 +1297,13 @@ const toggleStreaming = async () => {
               },
             })
             streamCaptureMode.value = 'camera'
-            currentResolution.value =
-              currentVideoSettings.resolution || DEFAULT_VIDEO_SETTINGS.resolution
+            currentResolution.value = getCameraQualityLabel(videoQuality)
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ;(window as any).currentVideoSettings = {
-              resolution: currentVideoSettings.resolution,
-              frameRate: String(frameRate),
-              bitrate: bitrate,
-              mirror: mirror,
+              videoQuality,
+              screenVideoQuality: getScreenVideoQuality(currentVideoSettings),
+              mirror,
             }
             renderLocalStreamPreview(localStream, mirror)
           } catch {
@@ -1321,7 +1318,7 @@ const toggleStreaming = async () => {
             screenStreamAux.value = liveResult.auxiliaryScreenStream ?? null
             streamCaptureMode.value = 'screen'
             isScreenSharing.value = true
-            currentResolution.value = screenVideoSettings.resolution || DEFAULT_SCREEN_SETTINGS.resolution
+            currentResolution.value = getScreenQualityLabel(screenVideoSettings.screenVideoQuality)
           }
         }
       }
@@ -1637,18 +1634,18 @@ onMounted(async () => {
   // 恢复用户信息
   userInfoStore.restoreUserInfo()
 
-  // 初始化分辨率显示
+  // 初始化视频预设显示
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentVideoSettings = (window as any).currentVideoSettings
-  if (currentVideoSettings?.resolution) {
-    currentResolution.value = currentVideoSettings.resolution
+  if (currentVideoSettings?.videoQuality) {
+    currentResolution.value = getCameraQualityLabel(currentVideoSettings.videoQuality)
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (!(window as any).currentScreenVideoSettings) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(window as any).currentScreenVideoSettings = {
-      ...(currentVideoSettings || DEFAULT_SCREEN_SETTINGS),
+      ...(currentVideoSettings || DEFAULT_VIDEO_SETTINGS),
     }
   }
 
@@ -1710,12 +1707,15 @@ onMounted(async () => {
     }
   }
 
-  // 定期检查分辨率设置变化（用于响应设置弹窗中的修改）
+  // 定期检查视频预设变化（用于响应设置弹窗中的修改）
   const resolutionCheckInterval = window.setInterval(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const settings = (window as any).currentVideoSettings
-    if (settings?.resolution && settings.resolution !== currentResolution.value) {
-      currentResolution.value = settings.resolution
+    if (settings?.videoQuality) {
+      const label = getCameraQualityLabel(settings.videoQuality)
+      if (label !== currentResolution.value && streamCaptureMode.value === 'camera') {
+        currentResolution.value = label
+      }
     }
   }, RESOLUTION_CHECK_INTERVAL) // 每200ms检查一次，更及时
 
